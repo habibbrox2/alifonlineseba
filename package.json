@@ -1,0 +1,15 @@
+{
+  "name": "al-tools",
+  "private": true,
+  "description": "AL Tools — digital services hub (Yii 3 + Twig + Tailwind + Alpine)",
+  "scripts": {
+    "build": "php scripts/generate-pay-palette.php && tailwindcss -i ./resources/css/app.css -o ./public/assets/css/app.css --minify && node scripts/sync-js.js && php scripts/generate-sprite.php",
+    "watch": "php scripts/generate-pay-palette.php && tailwindcss -i ./resources/css/app.css -o ./public/assets/css/app.css --watch",
+    "copy-js": "node scripts/sync-js.js"
+  },
+  "devDependencies": {
+    "alpinejs": "^3.14.9",
+    "lucide-static": "^0.544.0",
+    "tailwindcss": "^3.4.17"
+  }
+}

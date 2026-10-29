@@ -1,0 +1,161 @@
+package com.aliftools.admin.data.local
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "alif_admin_tokens")
+
+@Singleton
+class TokenStorage @Inject constructor(@ApplicationContext private val context: Context) {
+
+    private val masterKey: MasterKey by lazy {
+        MasterKey.Builder(context)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+    }
+
+    private val encryptedPrefs by lazy {
+        EncryptedSharedPreferences.create(
+            context,
+            "alif_admin_secure_tokens",
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+    }
+
+    private val accessTokenKey = "access_token"
+    private val refreshTokenKey = "refresh_token"
+    private val expiresAtKey = "expires_at"
+    private val userRoleKey = "user_role"
+
+    private val _accessToken = MutableStateFlow<String?>(null)
+    private val _refreshToken = MutableStateFlow<String?>(null)
+    private val _expiresAt = MutableStateFlow<String?>(null)
+    private val _userRole = MutableStateFlow<String?>(null)
+
+    init {
+        // Hydrate the in-memory flows from the encrypted store once. ESP is
+        // synchronous, so reading here (on the singleton's construction) is
+        // safe and keeps the Flow API unchanged for callers.
+        _accessToken.value = encryptedPrefs.getString(accessTokenKey, null)
+        _refreshToken.value = encryptedPrefs.getString(refreshTokenKey, null)
+        _expiresAt.value = encryptedPrefs.getString(expiresAtKey, null)
+        _userRole.value = encryptedPrefs.getString(userRoleKey, null)
+    }
+
+    val accessTokenFlow: Flow<String?> = _accessToken.asStateFlow()
+    val refreshTokenFlow: Flow<String?> = _refreshToken.asStateFlow()
+    val userRoleFlow: Flow<String?> = _userRole.asStateFlow()
+
+    // DataStore-backed (non-secret) values.
+    private val biometricEnabled = stringPreferencesKey("biometric_enabled")
+    private val rememberedIdentifier = stringPreferencesKey("remembered_identifier")
+
+    val biometricEnabledFlow: Flow<Boolean> = context.dataStore.data
+        .map { it[biometricEnabled]?.toBoolean() ?: false }
+
+    /** The identifier saved by "remember me", or null when it is switched off. */
+    val rememberedIdentifierFlow: Flow<String?> = context.dataStore.data
+        .map { it[rememberedIdentifier] }
+
+    /**
+     * Saves the identifier to pre-fill next time. Passing null (or unchecking
+     * the box) forgets it, so a shared device can be cleared without touching
+     * the session tokens.
+     */
+    suspend fun setRememberedIdentifier(identifier: String?) {
+        context.dataStore.edit { prefs ->
+            if (identifier.isNullOrBlank()) {
+                prefs.remove(rememberedIdentifier)
+            } else {
+                prefs[rememberedIdentifier] = identifier
+            }
+        }
+    }
+
+    suspend fun saveTokens(token: String, refresh: String, expiresAtStr: String?, role: String) {
+        encryptedPrefs.edit {
+            putString(accessTokenKey, token)
+            putString(refreshTokenKey, refresh)
+            putString(expiresAtKey, expiresAtStr ?: "")
+            putString(userRoleKey, role)
+        }
+        _accessToken.value = token
+        _refreshToken.value = refresh
+        _expiresAt.value = expiresAtStr ?: ""
+        _userRole.value = role
+    }
+
+    suspend fun clearTokens() {
+        encryptedPrefs.edit {
+            remove(accessTokenKey)
+            remove(refreshTokenKey)
+            remove(expiresAtKey)
+            remove(userRoleKey)
+        }
+        _accessToken.value = null
+        _refreshToken.value = null
+        _expiresAt.value = null
+        _userRole.value = null
+    }
+
+    private val SESSION_TIMEOUT_MILLIS = 15 * 60 * 1000L // 15 minutes
+
+    suspend fun setBiometricEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[biometricEnabled] = enabled.toString()
+        }
+    }
+
+    /**
+     * Calculates time remaining until token expiry.
+     * Returns millis until expiry, or negative if already expired.
+     */
+    suspend fun timeUntilExpiry(): Long {
+        val expiresAtStr = _expiresAt.value
+        if (expiresAtStr.isNullOrBlank()) return -1L
+        val expiresAt = java.time.Instant.parse(expiresAtStr)
+        val now = java.time.Instant.now()
+        return java.time.Duration.between(now, expiresAt).toMillis()
+    }
+
+    /**
+     * Returns whether the token is close to expiry (within the timeout window).
+     */
+    suspend fun isTokenExpiringSoon(): Boolean = timeUntilExpiry() < SESSION_TIMEOUT_MILLIS
+
+    /**
+     * Resets the expiry timer by updating expiresAt to current time + session duration.
+     * Call this on user activity to extend the session.
+     */
+    suspend fun resetExpiry(): String {
+        val instant = java.time.Instant.now().plus(java.time.Duration.ofMinutes(15))
+        val newExpiry = java.time.format.DateTimeFormatter.ISO_INSTANT.format(instant)
+        encryptedPrefs.edit {
+            putString(expiresAtKey, newExpiry)
+        }
+        _expiresAt.value = newExpiry
+        return newExpiry
+    }
+}
+
+private fun android.content.SharedPreferences.edit(block: android.content.SharedPreferences.Editor.() -> Unit) {
+    val editor = this.edit()
+    block(editor)
+    editor.apply()
+}

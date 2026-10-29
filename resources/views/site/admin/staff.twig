@@ -1,0 +1,396 @@
+{% extends 'layouts/dashboard.twig' %}
+
+{% block title %}স্টাফ পরিচালনা — Admin{% endblock %}
+
+{% block dashboard_content %}
+{% set headActions %}
+    <a href="/admin/withdraws" class="btn btn-sm btn-ghost">{{ icon('send', 'w-4 h-4') }} উত্তোলন অনুরোধ</a>
+{% endset %}
+{% include 'components/page-header.twig' with {
+    title: 'স্টাফ পরিচালনা',
+    description: 'কারা অর্ডার অনুমোদন করতে পারবে, কারা টাকা উত্তোলনের সিদ্ধান্ত নিতে পারবে — এবং কে কত আয় করেছেন',
+    actions: headActions,
+} %}
+
+{# The two roles that are not interchangeable, stated once at the top.
+
+   An `admin` earns money by approving orders. A `superadmin` additionally
+   decides payouts and appoints staff. Keeping them apart is what stops one
+   person approving their own withdrawal — see AdminWithdrawService::approve(). #}
+<div class="mb-6 rounded-xl border border-info-200 bg-info-50 px-4 py-3 text-sm text-info-900">
+    <p class="font-semibold">ভূমিকা কী বোঝায়:</p>
+    <ul class="mt-1.5 list-inside list-disc space-y-0.5 text-[13px]">
+        <li><strong>এডমিন</strong> — অর্ডার যাচাই ও অনুমোদন করতে পারে, অনুমোদনে টাকা আয় হয়, নিজে উত্তোলনের অনুরোধ করতে পারে।</li>
+        <li><strong>স্টাফ</strong> — অর্ডার যাচাই করতে পারে, কিন্তু অনুমোদনে টাকা আয় হয় না।</li>
+        <li><strong>সুপারএডমিন</strong> — সবকিছুর পাশাপাশি উত্তোলন অনুমোদন ও স্টাফ নিয়োগ/পদমুক্তির ক্ষমতা।</li>
+    </ul>
+</div>
+
+{# Search and filter bar #}
+<div class="mb-5 flex flex-wrap items-center gap-2">
+    <form method="get" action="/admin/staff" class="flex flex-1 sm:max-w-md gap-2">
+        <input type="search" name="q" value="{{ q }}" class="form-input" placeholder="নাম, ইউজারনেম, ইমেইল, মোবাইল দিয়ে খুঁজুন…">
+        <button type="submit" class="btn btn-primary btn-sm">{{ icon('search', 'w-4 h-4') }} খুঁজুন</button>
+    </form>
+
+    {% set currentFilter = trashedFilter|default('exclude') %}
+    <div class="flex items-center gap-2 ml-auto sm:ml-0">
+        <span class="text-sm text-neutral-500">{{ icon('filter', 'w-4 h-4 inline-block align-text-bottom') }} ফিল্টার:</span>
+        <a href="/admin/staff" class="btn btn-sm {{ currentFilter == 'exclude' ? 'btn-primary' : 'btn-ghost' }}">সক্রিয় স্টাফ</a>
+        <a href="/admin/staff?trashed=only" class="btn btn-sm {{ currentFilter == 'only' ? 'btn-primary' : 'btn-ghost' }}">
+            {{ icon('alert-triangle', 'w-4 h-4') }} ট্র্যাশ ({{ trashedCount|default(0) }})
+        </a>
+        <a href="/admin/staff?trashed=all" class="btn btn-sm {{ currentFilter == 'all' ? 'btn-primary' : 'btn-ghost' }}">সবাই দেখুন</a>
+        {% if trashedCount|default(0) > 0 %}
+        <form method="post" action="/admin/staff" data-confirm="{{ { title: 'ট্র্যাশের সব স্টাফ ফিরিয়ে আনবেন?', tone: 'neutral', message: 'ট্র্যাশে থাকা সব স্টাফ আবার সক্রিয় হবে।', confirm: 'সব ফিরিয়ে আনুন' }|json_encode }}">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <input type="hidden" name="id" value="0">
+            <input type="hidden" name="do" value="restore_all">
+            <button type="submit" class="btn btn-sm">
+                {{ icon('history', 'w-4 h-4') }} সব ফিরিয়ে আনুন
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+{# The bulk bar floats at the bottom, but its Alpine scope has to cover the
+   table above it — one wrapper owns the checkboxes, the counter and the bar.
+   `data-bulk` marks our checkboxes so the count can never pick up a widget
+   belonging to a per-row form. The bar carries four actions, so the target
+   select and the confirm both key off `action`. #}
+<div x-data="{ count: 0, all: false, action: '', target: '', roleTarget: '',
+        ready() {
+            return this.count > 0 && this.action !== ''
+                && (this.action !== 'bulk_status' || this.target !== '')
+                && (this.action !== 'bulk_role' || this.roleTarget !== '');
+        },
+        clear() {
+            this.$root.querySelectorAll('tbody input[data-bulk]').forEach(box => { box.checked = false; });
+            this.count = 0; this.all = false; this.action = ''; this.target = ''; this.roleTarget = '';
+        } }"
+     @change="count = $root.querySelectorAll('tbody input[data-bulk]:checked').length;
+               all = count > 0 && count === $root.querySelectorAll('tbody input[data-bulk]').length">
+
+{% set canBulkStatus = can_access(identity, 'admin-staff-status-update') %}
+{% set canBulkRole = can_access(identity, 'admin-staff-role-update') %}
+{% set canBulkTrash = can_access(identity, 'admin-staff-delete') %}
+{% set canBulkRestore = can_access(identity, 'admin-users-restore') %}
+{% set canBulk = canBulkStatus or canBulkRole or canBulkTrash or canBulkRestore %}
+{# ASSIGNABLE in AdminStaffAction; the superadmin option exists only for a
+   superadmin actor — the same gate setRole() enforces server-side. #}
+{% set canManageSuperadmin = can_access(identity, 'admin-staff-manage-superadmin') %}
+{% set assignableRoles = canManageSuperadmin ? ['superadmin', 'admin', 'staff', 'user'] : ['admin', 'staff', 'user'] %}
+
+<div class="card overflow-hidden">
+    {% if staff is empty %}
+        <div class="flex flex-col items-center gap-2 px-4 py-12 text-center">
+            <span class="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-400">
+                {{ icon('users', 'w-6 h-6') }}
+            </span>
+            <p class="text-sm text-neutral-500">
+                {% if currentFilter == 'only' %}ট্র্যাশে কোনো স্টাফ নেই।
+                {% elseif q %}“{{ q }}” অনুসন্ধানে কোনো স্টাফ পাওয়া যায়নি।
+                {% else %}কোনো স্টাফ অ্যাকাউন্ট নেই।{% endif %}
+            </p>
+        </div>
+    {% else %}
+    <div class="overflow-x-auto">
+        <table class="table-base">
+            <thead>
+                <tr>
+                    {% if canBulk %}
+                    {# The checkbox joins the *bulk* form by attribute, not by
+                       ancestry: the rows hold their own forms, and a wrapper
+                       form would nest and silently break every one of them. #}
+                    <th class="w-10">
+                        <input type="checkbox" form="staff-bulk-form" x-bind:checked="all"
+                               @change="const on = $el.checked; $root.querySelectorAll('tbody input[data-bulk]').forEach(box => { box.checked = on; }); all = on"
+                               class="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                               aria-label="সব স্টাফ নির্বাচন করুন">
+                    </th>
+                    {% endif %}
+                    {% include 'components/sortable-header.twig' with { label: 'অ্যাকাউন্ট', column: 'username', sort: sort, dir: dir, base: baseUrl } %}
+                    {% include 'components/sortable-header.twig' with { label: 'ইমেইল', column: 'email', sort: sort, dir: dir, base: baseUrl } %}
+                    {% include 'components/sortable-header.twig' with { label: 'ভূমিকা', column: 'role', sort: sort, dir: dir, base: baseUrl } %}
+                    {% include 'components/sortable-header.twig' with { label: 'অবস্থা', column: 'status', sort: sort, dir: dir, base: baseUrl } %}
+                    <th class="text-right">{{ icon('dollar-sign', 'w-4 h-4') }} ব্যালেন্স</th>
+                    <th class="text-right">{{ icon('trending-up', 'w-4 h-4') }} আয়</th>
+                    <th class="text-right">{{ icon('trending-down', 'w-4 h-4') }} উত্তোলন</th>
+                    <th class="text-right">{{ icon('shopping-cart', 'w-4 h-4') }} অর্ডার</th>
+                    {% include 'components/sortable-header.twig' with { label: 'শেষ লগইন', column: 'last_login_at', sort: sort, dir: dir, base: baseUrl, right: true } %}
+                    <th class="text-right">ব্যবস্থাপনা</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for member in staff %}
+                    {% set money = earnings[member.id] ?? { earned: 0, withdrawn: 0, orders: 0 } %}
+                    <tr class="{{ member.deleted_at ? 'opacity-50' : '' }}">
+                        {% if canBulk %}
+                        <td>
+                            {# Mirror the backend's canModify(): self and
+                               equal-or-higher ranks are refused there, so they
+                               are not offered here either. Trashed rows stay
+                               selectable because restore is one of the bar's
+                               actions — each leg then filters by trash state. #}
+                            {% if member.id != identity.id and identity.canManageRole(member.role) %}
+                                <input type="checkbox" data-bulk form="staff-bulk-form" value="{{ member.id }}"
+                                       class="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+                                       aria-label="{{ member.username }} নির্বাচন করুন">
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                        <td>
+                            <p class="font-medium text-neutral-800">
+                                {{ member.full_name ?: member.username }}
+                                {% if member.id == identity.id %}
+                                    <span class="ml-1 text-[10px] text-neutral-400">(আপনি)</span>
+                                {% endif %}
+                            </p>
+                            <p class="text-xs text-neutral-400">@{{ member.username }} · {{ member.phone }}</p>
+                        </td>
+                        <td class="text-sm text-neutral-600">{{ member.email ?: '—' }}</td>
+                        <td>
+                            {% if member.role == 'superadmin' %}
+                                <span class="badge badge-primary">{{ icon('crown', 'w-3 h-3') }} {{ roleLabels[member.role] }}</span>
+                            {% else %}
+                                <span class="badge badge-neutral">{{ roleLabels[member.role] ?? member.role }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% include 'components/status-badge.twig' with { status: member.status } %}
+                            {% if member.deleted_at %}
+                                <span class="mt-1 block text-[10px] text-danger-600">ট্র্যাশে</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-right font-semibold text-neutral-800">{{ member.balance|money }}</td>
+                        <td class="text-right text-success-700">{{ money.earned|money }}</td>
+                        <td class="text-right text-neutral-600">{{ money.withdrawn|money }}</td>
+                        <td class="text-right text-info-700">{{ money.orders }}</td>
+                        <td class="whitespace-nowrap text-xs text-neutral-500 text-right">{{ member.last_login_at ? member.last_login_at|bndate : '—' }}</td>
+                        <td>
+                            {% if member.id == identity.id %}
+                                <span class="text-xs text-neutral-400">—</span>
+                            {% elseif member.role == 'superadmin' and not identity.isSuperAdmin() %}
+                                <span class="text-xs text-neutral-400">সুপারএডমিন — সম্পাদনা অসম্ভব</span>
+                            {% else %}
+                                {# Role and status are separate forms rather than one
+                                   combined control: they are separate decisions with
+                                   separate consequences, and a single dropdown would
+                                   let a typo demote somebody and suspend them at
+                                   the same time. #}
+                                <div class="flex flex-col items-end gap-1.5">
+                                    {% if can_access(identity, 'admin-staff-role-update') %}
+                                    <form method="post" action="/admin/staff" class="flex items-center gap-1.5">
+                                        <input type="hidden" name="_csrf" value="{{ csrf }}">
+                                        <input type="hidden" name="id" value="{{ member.id }}">
+                                        <input type="hidden" name="do" value="role">
+                                        <select name="role" class="form-input form-input-sm py-1 text-xs"
+                                                aria-label="{{ member.username }} এর ভূমিকা"
+                                                onchange="this.form.requestSubmit()">
+                                            {% for role in assignableRoles %}
+                                                <option value="{{ role }}" {{ member.role == role ? 'selected' }}>
+                                                    {{ roleLabels[role] }}
+                                                </option>
+                                            {% endfor %}
+                                        </select>
+                                        <noscript><button type="submit" class="btn btn-ghost btn-sm">সংরক্ষণ</button></noscript>
+                                    </form>
+                                    {% else %}
+                                    <select class="form-input form-input-sm py-1 text-xs opacity-50 cursor-not-allowed" disabled>
+                                        <option value="{{ member.role }}" selected>
+                                            {{ roleLabels[member.role] }}
+                                        </option>
+                                    </select>
+                                    {% endif %}
+
+                                    {% if can_access(identity, 'admin-staff-status-update') %}
+                                    <form method="post" action="/admin/staff">
+                                        <input type="hidden" name="_csrf" value="{{ csrf }}">
+                                        <input type="hidden" name="id" value="{{ member.id }}">
+                                        <input type="hidden" name="status"
+                                               value="{{ member.status == 'active' ? 'suspended' : 'active' }}">
+                                        <button type="submit" name="do" value="status" class="btn btn-ghost btn-sm">
+                                            {% if member.status == 'active' %}
+                                                {{ icon('user-x', 'w-3.5 h-3.5') }} নিষ্ক্রিয় করুন
+                                            {% else %}
+                                                {{ icon('user-check', 'w-3.5 h-3.5') }} সক্রিয় করুন
+                                            {% endif %}
+                                        </button>
+                                    </form>
+                                    {% else %}
+                                    <button type="button" class="btn btn-ghost btn-sm opacity-50 cursor-not-allowed" disabled>
+                                        {% if member.status == 'active' %}
+                                            {{ icon('user-x', 'w-3.5 h-3.5') }} নিষ্ক্রিয় করুন
+                                        {% else %}
+                                            {{ icon('user-check', 'w-3.5 h-3.5') }} সক্রিয় করুন
+                                        {% endif %}
+                                    </button>
+                                    {% endif %}
+
+                                    {% if can_access(identity, 'admin-staff-password-reset') %}
+                                    {# Password reset is a recovery path, not a
+                                       convenience: without it the panel drifts
+                                       towards shared logins, which defeats having
+                                       roles at all. It is a <details> so it does
+                                       not sit on the table as an invitation. #}
+                                    <details class="text-right">
+                                        <summary class="cursor-pointer text-[11px] text-neutral-400 hover:text-neutral-600">
+                                            পাসওয়ার্ড সেট করুন
+                                        </summary>
+                                        <form method="post" action="/admin/staff" class="mt-1.5 flex items-center gap-1.5">
+                                            <input type="hidden" name="_csrf" value="{{ csrf }}">
+                                            <input type="hidden" name="id" value="{{ member.id }}">
+                                            <input type="password" name="password" minlength="8" required
+                                                   class="form-input py-1 text-xs" placeholder="কমপক্ষে ৮ অক্ষর"
+                                                   aria-label="{{ member.username }} এর নতুন পাসওয়ার্ড">
+                                            <button type="submit" name="do" value="password" class="btn btn-ghost btn-sm">
+                                                {{ icon('key', 'w-3.5 h-3.5') }}
+                                            </button>
+                                        </form>
+                                    </details>
+                                    {% endif %}
+
+                                    {% if member.deleted_at and can_access(identity, 'admin-users-restore') %}
+                                    <form method="post" action="/admin/staff">
+                                        <input type="hidden" name="_csrf" value="{{ csrf }}">
+                                        <input type="hidden" name="id" value="{{ member.id }}">
+                                        <input type="hidden" name="do" value="restore">
+                                        <button type="submit" class="btn btn-primary btn-xs px-2 py-1">
+                                            {{ icon('history', 'w-3.5 h-3.5') }} রিস্টোর
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+
+{% include 'components/pagination.twig' with {
+    page: page, perPage: perPage, total: total,
+    baseUrl: baseUrl ~ 'page=',
+    sort: sort, dir: dir,
+} %}
+
+{% if canBulk %}
+{# Selection is plain `ids[]` checkboxes associated with this form via the
+   `form` attribute (the table cannot wrap them: its rows hold their own
+   forms). Without JavaScript the bar never appears — exactly like the order
+   desk. Alpine adds the count, the select-all and the confirm. `do` rides on
+   the submit button's own value — four actions share one form — exactly as
+   the order queue's bulk bar does. The four option values *are* the `do`
+   values AdminStaffAction branches on, so the bar and the action cannot
+   drift apart into a `do` no server path recognises. #}
+<form method="post" action="/admin/staff" id="staff-bulk-form"
+      @submit="if (!ready()) { $event.preventDefault(); return; }
+               if ($el.dataset.confirmed === '1') { return; }
+               $event.preventDefault();
+               bulkStaffAsk(count, action, target, roleTarget)
+                   .then(ok => { if (ok) { $el.dataset.confirmed = '1'; $el.requestSubmit(); delete $el.dataset.confirmed; } });">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    {# The batch was picked within this view; the redirect lands back on it. #}
+    <input type="hidden" name="return_q" value="{{ q }}">
+    <input type="hidden" name="return_trashed" value="{{ currentFilter }}">
+    <input type="hidden" name="return_page" value="{{ page }}">
+    <input type="hidden" name="return_sort" value="{{ sort }}">
+    <input type="hidden" name="return_dir" value="{{ dir }}">
+
+    <div x-show="count > 0" x-cloak
+         class="fixed bottom-4 left-1/2 z-40 w-[min(42rem,calc(100%-2rem))] -translate-x-1/2 rounded-2xl border border-neutral-200 bg-white/95 p-3 shadow-[0_18px_40px_-18px_rgba(15,23,42,0.45)] backdrop-blur">
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="badge badge-neutral"><span x-text="count"></span> জন স্টাফ নির্বাচিত</span>
+            <select x-model="action" class="form-input w-auto text-sm" aria-label="অ্যাকশন">
+                <option value="">অ্যাকশন…</option>
+                {% if canBulkStatus %}<option value="bulk_status">স্ট্যাটাস বদলান</option>{% endif %}
+                {% if canBulkRole %}<option value="bulk_role">রোল বদলান</option>{% endif %}
+                {% if canBulkTrash %}<option value="bulk_trash">ট্র্যাশে পাঠান</option>{% endif %}
+                {% if canBulkRestore %}<option value="bulk_restore">রিস্টোর করুন</option>{% endif %}
+            </select>
+            {# x-show only hides: the disabled binding also keeps the dormant
+               target out of the POST body. #}
+            <select name="status" x-model="target" x-show="action === 'bulk_status'" :disabled="action !== 'bulk_status'"
+                    class="form-input w-auto text-sm" aria-label="নতুন অবস্থা">
+                <option value="">নতুন অবস্থা…</option>
+                <option value="active">সক্রিয় করুন</option>
+                <option value="suspended">নিষ্ক্রিয় করুন</option>
+            </select>
+            <select name="role" x-model="roleTarget" x-show="action === 'bulk_role'" :disabled="action !== 'bulk_role'"
+                    class="form-input w-auto text-sm" aria-label="নতুন ভূমিকা">
+                <option value="">নতুন ভূমিকা…</option>
+                {% for role in assignableRoles %}
+                    <option value="{{ role }}">{{ roleLabels[role] }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" name="do" value="" x-bind:value="action" class="btn btn-primary btn-sm"
+                    :disabled="!ready()">প্রয়োগ করুন</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="clear()">বাতিল</button>
+        </div>
+    </div>
+</form>
+
+{# The message carries the live count and the chosen direction, which a static
+   data-confirm attribute cannot — same reason the order desk declares its
+   asker as a global. #}
+<script>
+    window.bulkStaffAsk = function (count, action, target, role) {
+        var roleLabels = {{ roleLabels|json_encode|raw }};
+        var statusLabel = target === 'active' ? 'সক্রিয়' : 'নিষ্ক্রিয়';
+        var spec = {
+            bulk_status: {
+                title: count + ' জন স্টাফের অবস্থা বদলাবেন?',
+                message: 'নির্বাচিত ' + count + ' জন স্টাফের অবস্থা "' + statusLabel + '" হবে।',
+                tone: 'warn',
+                bullets: [
+                    'এই অ্যাকাউন্টগুলো একসাথে ' + statusLabel + ' হবে',
+                    'নিজের বা নিয়ন্ত্রণের বাইরের অ্যাকাউন্ট বাদ পড়বে',
+                ],
+                confirm: statusLabel + ' করুন',
+            },
+            bulk_role: {
+                title: count + ' জন স্টাফের ভূমিকা বদলাবেন?',
+                message: 'নির্বাচিত ' + count + ' জন স্টাফের ভূমিকা হবে "' + (roleLabels[role] || role) + '"।',
+                tone: 'warn',
+                bullets: [
+                    'নতুন ভূমিকা: ' + (roleLabels[role] || role),
+                    'নিজের, উচ্চতর বা ইতিমধ্যে একই ভূমিকার অ্যাকাউন্ট বাদ পড়বে',
+                ],
+                confirm: (roleLabels[role] || role) + ' করুন',
+            },
+            bulk_trash: {
+                title: count + ' জন স্টাফ ট্র্যাশে পাঠাবেন?',
+                message: 'নির্বাচিত ' + count + ' জন স্টাফ ট্র্যাশে চলে যাবে।',
+                tone: 'danger',
+                bullets: [
+                    'তারা আর লগইন করতে পারবে না',
+                    'পরে রিস্টোর করে ফিরিয়ে আনা যাবে',
+                ],
+                confirm: 'ট্র্যাশে পাঠান',
+            },
+            bulk_restore: {
+                title: count + ' জন স্টাফ ফিরিয়ে আনবেন?',
+                message: 'নির্বাচিত ট্র্যাশে থাকা ' + count + ' জন স্টাফ আবার দেখা যাবে।',
+                tone: 'neutral',
+                bullets: ['অ্যাকাউন্টগুলো আগের মতে ফিরে আসবে'],
+                confirm: 'ফিরিয়ে আনুন',
+            },
+        };
+        var s = spec[action];
+        if (!s) {
+            return Promise.resolve(false);
+        }
+        if (typeof window.thConfirm !== 'function') {
+            return Promise.resolve(window.confirm(s.message));
+        }
+        return window.thConfirm(s);
+    };
+</script>
+{% endif %}
+
+</div>
+{% endblock %}

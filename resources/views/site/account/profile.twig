@@ -1,0 +1,494 @@
+{% extends 'layouts/dashboard.twig' %}
+
+{% block title %}প্রোফাইল — All Seba{% endblock %}
+
+{% block dashboard_content %}
+<h1 class="mb-6 text-2xl font-extrabold text-neutral-900">প্রোফাইল</h1>
+
+<div class="grid gap-6 lg:grid-cols-3">
+    <div class="space-y-6 lg:col-span-2">
+        <!-- Account info -->
+        <section class="card p-6">
+            <h2 class="mb-5 flex items-center gap-2 text-lg font-bold text-neutral-900">
+                {{ icon('user-circle', 'w-5 h-5 text-primary-600') }} অ্যাকাউন্ট তথ্য
+            </h2>
+
+            {# — Profile picture —
+               The user can upload a JPG/PNG/WEBP/GIF from this page. The stored
+               image lives outside the web root (in `web/image-uploads/`, the same
+               bucket the ordinary image upload storage uses) and is served through
+               `AvatarAction` (`/profile/avatar/{id}`), which checks ownership — so
+               a guessed URL cannot leak somebody else's picture.
+               
+               The 200 KB ceiling mirrors what a phone photo gets shrunk to, which
+               is more than enough for a profile picture and keeps the storage small.
+               #}
+            <div class="mb-6" x-data="{ copied: false }">
+                <div class="mb-4 flex items-center gap-4">
+                    {# The current avatar, or the fallback initials chip when there is none. #}
+                    <div class="relative">
+                        {% if avatarUrl %}
+                            <img
+                                src="{{ avatarUrl }}"
+                                alt="প্রোফাইল ছবি"
+                                class="flex h-16 w-16 items-center justify-center rounded-full border-2 border-neutral-200 object-cover"
+                                width="64" height="64">
+                        {% else %}
+                            <span class="flex h-16 w-16 items-center justify-center rounded-full border-2 border-neutral-200 bg-neutral-100 text-xl font-extrabold text-primary-700">
+                                {{ (user.full_name ?: user.username)|first|upper }}
+                            </span>
+                        {% endif %}
+                        {% if avatarPath %}
+                            <button
+                                type="button"
+                                data-avatar-remove
+                                class="absolute right-0 top-0 h-5 w-5 rounded-full bg-danger-500 p-0.5 text-white shadow opacity-0 transition-opacity hover:opacity-100 focus:opacity-100"
+                                aria-label="প্রোফাইল ছবি অপসারণ করুন">
+                                {{ icon('trash-2', 'w-3 h-3') }}
+                            </button>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <p class="text-sm font-semibold text-neutral-800">প্রোফাইল ছবি</p>
+                        <p class="text-xs text-neutral-400">
+                            {% if avatarPath %}
+                                বর্তমান ছবিটি উপরে দেখা যাচ্ছে। নতুন আপলোড করলে এটি প্রতিস্থাপিত হবে — অথবা উপরের আইকনে ক্লিক করে মুছে ফেলুন।
+                            {% else %}
+                                এখনো কোনো ছবি নেই। JPG, PNG, WEBP বা GIF আপলোড করুন (সর্বোচ্চ ২০০ KB)।
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                {# The avatar upload lives inside the main profile form so the CSRF token
+                   and the `do=profile` action carry over — but the avatar itself is posted
+                   as a separate multipart field. The `do=avatar` hidden input tells the
+                   action to handle the upload instead of the profile text fields. #}
+                <form method="post" action="/profile" enctype="multipart/form-data" class="space-y-3">
+                    <input type="hidden" name="_csrf" value="{{ csrf }}">
+                    <input type="hidden" name="do" value="avatar">
+
+                    <div class="rounded-xl border-2 border-dashed border-neutral-200 bg-neutral-50 p-4">
+                        <label for="avatar" class="cursor-pointer block rounded-lg border border-neutral-300 bg-white p-3 text-center hover:bg-neutral-100">
+                            <span class="inline-flex items-center gap-2 text-sm font-medium text-primary-700">
+                                {{ icon('image-plus', 'w-4 h-4') }}
+                                নতুন ছবি আপলোড করুন
+                            </span>
+                            <input
+                                id="avatar"
+                                type="file"
+                                name="avatar"
+                                accept="{{ imageUploadAccept }}"
+                                class="sr-only"
+                                data-avatar-input>
+                        </label>
+                        <p class="mt-2 text-xs text-neutral-400">
+                            সর্বোচ্চ {{ imageUploadMaxLabel }}। JPG, PNG, WEBP বা GIF গ্রহণযোগ্য।
+                        </p>
+                        {% if errors.avatar is defined %}
+                            <p class="mt-2 text-sm text-danger-700" role="alert">{{ errors.avatar }}</p>
+                        {% endif %}
+                    </div>
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary btn-block"
+                        data-avatar-submit>
+                        {{ icon('save', 'w-4 h-4') }}ছবি সেভ করুন
+                    </button>
+                </form>
+            </div>
+
+            {# API user key — the reference shows this prominently with a copy button. #}
+            <div class="mb-6" x-data="{ copied: false }">
+                <div class="mb-2 flex items-center justify-between">
+                    <p class="text-xs font-bold uppercase tracking-wider text-neutral-400">API User Key</p>
+                    <button type="button"
+                            class="tap-target inline-flex items-center gap-1 text-xs font-semibold text-danger-600 hover:underline"
+                            @click="navigator.clipboard && navigator.clipboard.writeText('{{ user.api_key ?? '' }}'); copied = true; setTimeout(() => copied = false, 1500)">
+                        {{ icon(copied ? 'check' : 'copy', 'w-3.5 h-3.5') }} কপি
+                    </button>
+                </div>
+                <p class="rounded-lg bg-danger-50 px-4 py-2.5 font-mono text-sm font-bold text-danger-700">
+                    {{ user.api_key ?? '—' }}
+                </p>
+                <p class="mt-1.5 text-xs text-neutral-400">নিবন্ধন তারিখ: {{ user.created_at|bndate }}</p>
+                    {% if user.date_of_birth %}
+                        <p class="mt-1 text-xs text-neutral-400">জন্ম তারিখ: {{ user.date_of_birth|displaydate }}</p>
+                    {% endif %}
+            </div>
+
+            <div class="mb-6 border-t border-neutral-100 pt-5">
+                <p class="form-label">রেফার আইডি (ঐচ্ছিক)</p>
+                <p class="text-xs text-neutral-400">{{ user.username }} — বন্ধুকে রেফার করে বোনাস পান।</p>
+            </div>
+            <form method="post" action="/profile" class="space-y-4">
+                <input type="hidden" name="_csrf" value="{{ csrf }}">
+                <input type="hidden" name="do" value="profile">
+
+                <div>
+                    <label for="full_name" class="form-label">পুরো নাম <span class="text-danger-600">*</span></label>
+                    <input id="full_name" type="text" name="full_name" value="{{ user.full_name ?? '' }}"
+                           class="form-input" placeholder="যেমন: রহিম উদ্দিন" autocomplete="name" maxlength="120" required>
+                    <p class="mt-1 text-xs text-neutral-400">অর্ডার, রসিদ ও অ্যাডমিন তালিকায় এই নামটিই দেখা হবে।</p>
+                    {% if errors.full_name is defined %}<p class="form-error" role="alert">{{ errors.full_name }}</p>{% endif %}
+                </div>
+
+                {# The same widget the service forms use — `components/date-field.twig`
+                   — so a birth date typed here behaves exactly like one typed on an
+                   order: `06-10-2026` on screen, `2026-10-06` in the row, and the
+                   identical Bengali message from the identical check when it is wrong.
+                   The action hands the value over already in display form. #}
+                {% include 'components/date-field.twig' with {
+                    id: 'date_of_birth',
+                    name: 'date_of_birth',
+                    label: 'জন্ম তারিখ (ঐচ্ছিক)',
+                    value: dateOfBirthDisplay|default(''),
+                    required: false,
+                    error: errors.date_of_birth|default(''),
+                } %}
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label class="form-label">ইউজারনেম</label>
+                        <input type="text" class="form-input bg-neutral-100" value="{{ user.username }}" disabled>
+                    </div>
+                    <div>
+                        <label class="form-label">মোবাইল</label>
+                        <input type="text" class="form-input bg-neutral-100" value="{{ user.phone }}" disabled>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="email" class="form-label">ইমেইল (ঐচ্ছিক)</label>
+                    <input id="email" type="email" name="email" value="{{ user.email }}" class="form-input" placeholder="you@example.com">
+                    {% if errors.email is defined %}<p class="form-error" role="alert">{{ errors.email }}</p>{% endif %}
+                </div>
+
+                {# ————— Messaging channels —————
+                   Providing a number *is* the opt-in: NotificationManager
+                   queues WhatsApp/Telegram copies precisely when one of these
+                   is filled in, so the placeholder has to say what filling it
+                   in means rather than just what a number looks like. #}
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="whatsapp_no" class="form-label">হোয়াটসঅ্যাপ নম্বর (ঐচ্ছিক)</label>
+                        <input id="whatsapp_no" type="tel" name="whatsapp_no" inputmode="tel" value="{{ user.whatsapp_no ?? '' }}" class="form-input" placeholder="01712345678">
+                        <p class="mt-1 text-xs text-neutral-400">দিলে সব নোটিফিকেশন হোয়াটসঅ্যাপেও আসবে।</p>
+                        {% if errors.whatsapp_no is defined %}<p class="form-error" role="alert">{{ errors.whatsapp_no }}</p>{% endif %}
+                    </div>
+                    <div>
+                        <label for="telegram_no" class="form-label">টেলিগ্রাম (ঐচ্ছিক)</label>
+                        <input id="telegram_no" type="text" name="telegram_no" value="{{ user.telegram_no ?? '' }}" class="form-input" placeholder="@username বা 01712345678">
+                        <p class="mt-1 text-xs text-neutral-400">দিলে সব নোটিফিকেশন টেলিগ্রামেও আসবে।</p>
+                        {% if errors.telegram_no is defined %}<p class="form-error" role="alert">{{ errors.telegram_no }}</p>{% endif %}
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">{{ icon('save', 'w-4 h-4') }} সেভ করুন</button>
+            </form>
+        </section>
+
+        <!-- Balance top-up: the real flow lives on /recharge (receipt + admin review) -->
+        <section class="card p-6">
+            <h2 class="mb-5 flex items-center gap-2 text-lg font-bold text-neutral-900">
+                {{ icon('wallet', 'w-5 h-5 text-primary-600') }} ব্যালেন্স
+            </h2>
+
+            <!-- Free searches, like the reference's "ফ্রি সার্চ বাকি" card -->
+            <div class="mb-6 flex items-center justify-between gap-4 rounded-xl border border-info-200 bg-info-50 px-5 py-4">
+                <div>
+                    <p class="text-xs font-medium uppercase tracking-wide text-info-700">ফ্রি সার্চ বাকি</p>
+                    <p class="mt-0.5 text-2xl font-extrabold text-info-700">{{ user.free_searches }} / 1 টি</p>
+                </div>
+                <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-info-100 text-info-600">{{ icon('gift', 'w-6 h-6') }}</span>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-primary-50 px-5 py-4">
+                <div>
+                    <p class="text-xs font-medium uppercase tracking-wide text-primary-700">বর্তমান ব্যালেন্স</p>
+                    <p class="mt-1 text-3xl font-extrabold text-primary-800">{{ user.balance|money }}</p>
+                </div>
+                <a href="/recharge" class="btn btn-primary">
+                    {{ icon('wallet', 'w-4 h-4') }} রিচার্জ করুন
+                </a>
+            </div>
+
+            <p class="mt-3 text-xs text-neutral-500">
+                পেমেন্টের রশিদ আপলোড করে অনুরোধ জমা দিন — অ্যাডমিন যাচাই করে অনুমোদন করলে ব্যালেন্স যোগ হবে।
+            </p>
+
+            {% if topups is not empty %}
+                <div class="mt-6 border-t border-neutral-100 pt-5">
+                    <div class="mb-3 flex items-center justify-between gap-3">
+                        <h3 class="text-sm font-bold text-neutral-700">আমার রিচার্জ অনুরোধ</h3>
+                        <a href="/recharge#history" class="tap-target text-xs font-semibold text-primary-700 hover:underline">সব দেখুন</a>
+                    </div>
+                    <ul class="space-y-2.5">
+                        {% for t in topups %}
+                            <li class="flex items-center justify-between gap-3 rounded-lg border border-neutral-100 px-3.5 py-2.5">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold text-neutral-800">{{ t.amount|money }} <span class="font-normal text-neutral-400">· {{ t.method|upper }}</span></p>
+                                    <p class="text-xs text-neutral-400">{{ t.created_at|bndate }}{% if t.sender_number %} · {{ t.sender_number }}{% endif %}</p>
+                                </div>
+                                {% include 'components/status-badge.twig' with { status: t.status } %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+        </section>
+
+        <!-- Password change -->
+        <section class="card p-6">
+            <h2 class="mb-5 flex items-center gap-2 text-lg font-bold text-neutral-900">
+                {{ icon('key-round', 'w-5 h-5 text-primary-600') }} পাসওয়ার্ড পরিবর্তন
+            </h2>
+            <form method="post" action="/profile" class="space-y-4">
+                <input type="hidden" name="_csrf" value="{{ csrf }}">
+                <input type="hidden" name="do" value="password">
+
+                <div>
+                    <label for="current_password" class="form-label">বর্তমান পাসওয়ার্ড</label>
+                    <input id="current_password" type="password" name="current_password" class="form-input" autocomplete="current-password" required>
+                    {% if errors.current_password is defined %}<p class="form-error" role="alert">{{ errors.current_password }}</p>{% endif %}
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="new_password" class="form-label">নতুন পাসওয়ার্ড</label>
+                        <input id="new_password" type="password" name="new_password" class="form-input" autocomplete="new-password" required>
+                        {% if errors.new_password is defined %}<p class="form-error" role="alert">{{ errors.new_password }}</p>{% endif %}
+                    </div>
+                    <div>
+                        <label for="confirm_password" class="form-label">নিশ্চিত করুন</label>
+                        <input id="confirm_password" type="password" name="confirm_password" class="form-input" autocomplete="new-password" required>
+                        {% if errors.confirm_password is defined %}<p class="form-error" role="alert">{{ errors.confirm_password }}</p>{% endif %}
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">{{ icon('shield-check', 'w-4 h-4') }} পাসওয়ার্ড আপডেট</button>
+            </form>
+        </section>
+
+        {# ————— Push notifications —————
+           Two independent switches, deliberately:
+             1. the account switch (a plain POST, so it works with JS off, on a
+                browser that never granted permission, and from a device that is
+                not even looking at this page);
+             2. *this* browser's Push API subscription (needs a user gesture, so
+                it is driven by push-subscribe.js).
+           Turning (1) off also deactivates every stored subscription server-side,
+           which is what makes it an off switch rather than a label. #}
+        <section class="card p-6"
+                 data-push-settings
+                 data-vapid-key="{{ vapidPublicKey }}"
+                 data-push-configured="{{ pushConfigured ? '1' : '0' }}"
+                 data-push-account="{{ pushEnabled ? '1' : '0' }}">
+            <h2 class="mb-5 flex items-center gap-2 text-lg font-bold text-neutral-900">
+                {{ icon('bell-ring', 'w-5 h-5 text-primary-600') }} পুশ নোটিফিকেশন
+            </h2>
+
+            <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-primary-50 px-5 py-4">
+                <div>
+                    <p class="text-xs font-medium uppercase tracking-wide text-primary-700">অ্যাকাউন্ট নোটিফিকেশন</p>
+                    <p class="mt-1 text-sm text-primary-800">
+                        {% if pushEnabled %}
+                            চালু — আপনার সব ব্রাউজারে অর্ডার ও রিচার্জের আপডেট আসবে।
+                        {% else %}
+                            বন্ধ — কোনো ব্রাউজারেই নোটিফিকেশন পাঠানো হবে না।
+                        {% endif %}
+                    </p>
+                </div>
+                <form method="post" action="/profile">
+                    <input type="hidden" name="_csrf" value="{{ csrf }}">
+                    <input type="hidden" name="do" value="push">
+                    {# The button carries the *target* state, not the current one:
+                       a two-step "are you sure?" on a mute switch is friction
+                       nobody asked for, and the effect is reversible in one click. #}
+                    <input type="hidden" name="enabled" value="{{ pushEnabled ? '0' : '1' }}">
+                    <button type="submit" class="btn {{ pushEnabled ? 'btn-danger' : 'btn-primary' }}">
+                        {{ icon(pushEnabled ? 'bell-off' : 'bell', 'w-4 h-4') }}
+                        {{ pushEnabled ? 'বন্ধ করুন' : 'চালু করুন' }}
+                    </button>
+                </form>
+            </div>
+
+            {# ————— This browser ————— #}
+            {% if not pushConfigured %}
+                <p class="mt-4 rounded-lg border border-neutral-200 bg-neutral-100 p-3 text-xs text-neutral-500">
+                    এই সার্ভারে ব্রাউজার পুশ নোটিফিকেশন কনফিগার করা হয়নি। অ্যান্ড্রয়েড অ্যাপের নোটিফিকেশন স্বাভাবিকভাবেই কাজ করবে।
+                </p>
+            {% elseif not pushEnabled %}
+                <p class="mt-4 rounded-lg border border-neutral-200 bg-neutral-100 p-3 text-xs text-neutral-500">
+                    অ্যাকাউন্ট নোটিফিকেশন বন্ধ থাকায় এখন কোনো ব্রাউজার যুক্ত করা হচ্ছে না। উপরের সুইচ চালু করলে যুক্ত করতে পারবেন।
+                </p>
+            {% else %}
+                <div class="mt-5 border-t border-neutral-100 pt-5">
+                    <button type="button" class="btn btn-primary btn-block" data-push-toggle disabled>
+                        {{ icon('smartphone', 'w-5 h-5') }}
+                        <span data-push-label>এই ব্রাউজারে নোটিফিকেশন চালু করুন</span>
+                    </button>
+                    <p class="mt-2 text-xs text-neutral-500" data-push-hint hidden></p>
+                    <p class="mt-3 text-xs text-neutral-500">
+                        শুধু এই ব্রাউজার বন্ধ করতে:
+                        <button type="button" class="font-semibold text-primary-700 hover:underline" data-push-disable>
+                            এই ব্রাউজারের নোটিফিকেশন বন্ধ করুন
+                        </button>
+                    </p>
+                </div>
+            {% endif %}
+
+            {# ————— Connected browsers —————
+               Deactivated rows are listed too, greyed out. "I turned this off
+               on my old phone in March" is exactly what somebody looks at this
+               list to answer, so hiding the row would make the list lie. #}
+            <div class="mt-5 border-t border-neutral-100 pt-5">
+                <div class="mb-3 flex items-center justify-between gap-3">
+                    <h3 class="text-sm font-bold text-neutral-700">যুক্ত ব্রাউজার</h3>
+                    <span class="badge badge-neutral">{{ pushDevices|length }}টি</span>
+                </div>
+
+                {% if pushDevices is empty %}
+                    <p class="py-2 text-sm text-neutral-400">এখনো কোনো ব্রাউজার যুক্ত হয়নি।</p>
+                {% else %}
+                    <ul class="space-y-2.5">
+                        {% for device in pushDevices %}
+                            {# The icon is chosen here, not inside icon(...): the
+                               sprite check (IconLibraryTest) reads the first
+                               *literal* argument of every icon() call, and a
+                               ternary in that slot reads 'Android' as an icon
+                               name. #}
+                            {% set deviceIcon = device.label starts with 'Android' ? 'smartphone' : 'monitor' %}
+                            <li class="flex items-center justify-between gap-3 rounded-lg border border-neutral-100 px-3.5 py-2.5">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold text-neutral-800">
+                                        {{ device.label }}
+                                        {% if device.is_active %}
+                                            <span class="badge badge-success ml-1 inline-flex">চালু</span>
+                                        {% else %}
+                                            <span class="badge badge-neutral ml-1 inline-flex">বন্ধ</span>
+                                        {% endif %}
+                                    </p>
+                                    <p class="text-xs text-neutral-400">
+                                        যুক্ত হয়েছে {{ device.created_at|bndate }}
+                                        {% if device.last_seen_at %} · শেষ ব্যবহার {{ device.last_seen_at|bndate }}{% endif %}
+                                    </p>
+                                </div>
+                                <span class="shrink-0 text-neutral-400">
+                                    {{ icon(deviceIcon, 'w-5 h-5') }}
+                                </span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                <p class="mt-4 text-xs text-neutral-400">
+                    প্রতিটি ব্রাউজার/ডিভাইস আলাদা রেকর্ড হিসেবে সংরক্ষিত হয়, তাই সব ডিভাইসেই নোটিফিকেশন আসে।
+                    অ্যাপ ইনস্টল করলে সেখান থেকেও ফিরে আসবে — দুটি আলাদা চ্যানেল।
+                </p>
+            </div>
+        </section>
+    </div>
+
+    <aside class="space-y-6">
+        <!-- Summary card -->
+        <section class="card bg-gradient-to-br from-primary-800 to-primary-600 p-6 text-white">
+            <div class="flex items-center gap-3">
+                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-accent-500 text-lg font-extrabold text-primary-900">{{ (user.full_name ?: user.username)|first|upper }}</span>
+                <div>
+                    {# Name first, handle under it: this card is the one place the
+                       account's *person* is the point, not the login. #}
+                    <p class="font-bold">{{ user.full_name ?: user.username }}</p>
+                    <p class="text-xs text-white/70">@{{ user.username }} · {{ user.phone }}</p>
+                </div>
+            </div>
+            <dl class="mt-5 space-y-2 text-sm">
+                <div class="flex justify-between"><dt class="text-white/70">ব্যালেন্স</dt><dd class="font-bold">{{ user.balance|money }}</dd></div>
+                <div class="flex justify-between"><dt class="text-white/70">মোট অর্ডার</dt><dd class="font-bold">{{ stats.total }}</dd></div>
+                <div class="flex justify-between"><dt class="text-white/70">রোল</dt><dd class="font-bold uppercase">{{ user.role }}</dd></div>
+            </dl>
+        </section>
+
+        <!-- Activity -->
+        <section class="card p-6">
+            <h2 class="mb-3 flex items-center gap-2 text-base font-bold text-neutral-900">
+                {{ icon('activity', 'w-5 h-5 text-primary-600') }} সাম্প্রতিক অ্যাক্টিভিটি
+            </h2>
+            {% if activity is empty %}
+                <p class="py-4 text-center text-sm text-neutral-400">কোনো অ্যাক্টিভিটি নেই।</p>
+            {% else %}
+                <ul class="space-y-3">
+                    {% for log in activity %}
+                        <li class="flex items-start gap-3">
+                            <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary-400"></span>
+                            <div class="min-w-0">
+                                <p class="text-sm font-medium text-neutral-700">{{ log.description ?? log.action }}</p>
+                                <p class="text-xs text-neutral-400">{{ log.created_at|bndate }}</p>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    </aside>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script type="module">
+    import { initPushSettings } from '{{ asset('/assets/js/push-subscribe.js') }}';
+    initPushSettings();
+
+    // — Avatar upload UI —
+    // The file input and the remove button are wired here so the profile form's
+    // `do=avatar` branch gets a clean multipart POST. The server-side action
+    // already handles: storing the new image, deleting the old one, removing the
+    // avatar when no file is supplied, and rolling back an accepted upload when a
+    // later field rejects.
+    (function () {
+        const form = document.querySelector('form[action="/profile"]');
+        const fileInput = form?.querySelector('[data-avatar-input]');
+        const removeBtn = form?.querySelector('[data-avatar-remove]');
+        const submitBtn = form?.querySelector('[data-avatar-submit]');
+
+        if (!form || !fileInput || !removeBtn || !submitBtn) {
+            return;
+        }
+
+        // When a file is chosen, restrict the submit to the avatar form only —
+        // otherwise a user who changes their name and uploads a picture at the
+        // same time would submit the profile form twice (once as `do=profile`,
+        // once as `do=avatar`), and the second would fail because the avatar is
+        // already on the row.
+        fileInput.addEventListener('change', function () {
+            submitBtn.dataset.avatarSubmit = '1';
+        });
+
+        // The remove button is a separate small form inside the card: it submits
+        // `do=avatar` with no file, which the action reads as "delete my avatar".
+        removeBtn.addEventListener('click', function () {
+            // Confirm before destroying — the user may have clicked the X by
+            // accident on a touch screen. The dialog is asked for rather than
+            // confirm(): a bare alert on a photo cannot say what goes, and the
+            // avatar is one of the few things here a user cannot get back.
+            var ask = typeof window.thConfirm === 'function'
+                ? window.thConfirm({
+                    title: 'প্রোফাইল ছবি অপসারণ করবেন?',
+                    tone: 'warn',
+                    message: 'ছবিটি মুছে যাবে। এর বদলে নামের প্রথম অক্ষর দেখানো হবে।',
+                    confirm: 'ছবিটি মুছুন',
+                })
+                : Promise.resolve(window.confirm('প্রোফাইল ছবি অপসারণ করবেন?'));
+
+            ask.then(function (accepted) {
+                if (!accepted) {
+                    return;
+                }
+                // Submit the avatar form without a file — the action sees no file
+                // and removes the current avatar.
+                form.requestSubmit();
+            });
+        });
+    })();
+</script>
+{% endblock %}

@@ -1,0 +1,1421 @@
+/* ============================================================
+ * All Seba — Tailwind entry + design tokens
+ * ============================================================ */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-surface-100 text-neutral-800 antialiased;
+    font-family: 'Hind Siliguri', 'Noto Sans Bengali', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  [x-cloak] {
+    display: none !important;
+  }
+
+  ::selection {
+    @apply bg-primary-100 text-primary-800;
+  }
+
+  /* Default accent — the exact same tokens every `.accent-*` class redefines.
+     A page that never sets an accent keeps the primary-green brand. */
+  :root {
+    --accent: #0d8f68;
+    --accent-soft: #ecfdf5;
+    --accent-line: #a7f3d0;
+    --accent-ink: #0b6e51;
+    --accent-on: #ffffff;
+  }
+}
+
+@layer components {
+  /* ============================================================
+   * Category-based theme accent
+   * ============================================================
+   * Each service category carries its own accent (resolved server-side by
+   * App\Service\CategoryAccent, rendered as `accent-<key>`). A single class
+   * re-points five custom properties, and the blocks below build every
+   * accent-tinted surface on top of them. That is the whole colour
+   * hierarchy: one accent per category, a soft surface for large areas,
+   * an ink tone for text, and a solid accent for the single action.
+   * Never hardcode a category colour in a template — add the class.
+   * The palette itself lives outside @layer (see below).
+   */
+
+  /* Tinted icon tile — the category's identity mark. */
+  .accent-tile {
+    @apply flex shrink-0 items-center justify-center rounded-xl;
+    background-color: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* Small uppercase label in the accent ink. */
+  .accent-label {
+    @apply text-xs font-bold uppercase tracking-wide;
+    color: var(--accent-ink);
+  }
+
+  /* Price / headline number. */
+  .accent-value {
+    @apply font-extrabold tabular-nums;
+    color: var(--accent-ink);
+  }
+
+  /* Thin colour bar that ties a card to its category. */
+  .accent-bar {
+    background-color: var(--accent);
+  }
+
+  /* Soft-tinted chip, active state handled by `.chip-accent.chip-active`. */
+  .chip-accent {
+    @apply bg-white;
+    border-color: var(--accent-line);
+    color: var(--accent-ink);
+  }
+  .chip-accent:hover {
+    background-color: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+  .chip-accent.chip-active {
+    @apply text-white;
+    background-color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* The one solid action inside a category-tinted card. */
+  .btn-accent-solid {
+    @apply text-white;
+    background-color: var(--accent);
+  }
+  .btn-accent-solid:hover {
+    background-color: var(--accent-ink);
+  }
+  .btn-accent-solid:focus-visible {
+    --tw-ring-color: var(--accent);
+  }
+
+  /* Focus ring for inputs that live inside a category-tinted panel. */
+  .accent-field:focus {
+    border-color: var(--accent);
+    --tw-ring-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+
+  /* Radio-card option (e.g. service variants) tinted by the category. */
+  .variant-pick {
+    @apply border-neutral-200 transition;
+  }
+  .variant-pick:hover {
+    border-color: var(--accent-line);
+  }
+  .variant-pick.is-picked {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .variant-pick .variant-price {
+    @apply font-extrabold;
+    color: var(--accent-ink);
+  }
+  .variant-pick .variant-check {
+    color: var(--accent);
+  }
+
+  /* Container */
+  .container-app {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Cards */
+  .card {
+    @apply rounded-xl border border-neutral-200 bg-white shadow-sm;
+  }
+  .card-hover {
+    @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-md;
+  }
+
+  /* Card that belongs to a category: a coloured top rule plus an accent-tinted
+     hover edge, so hovering tells you which category you are about to enter. */
+  .card-accent {
+    @apply overflow-hidden;
+    box-shadow: inset 0 3px 0 0 var(--accent);
+  }
+  .card-accent:hover {
+    border-color: var(--accent-line);
+  }
+
+  /* Buttons */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold
+      transition focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500
+      focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800;
+  }
+  .btn-accent {
+    @apply bg-accent-500 text-neutral-900 hover:bg-accent-600;
+  }
+  .btn-ghost {
+    @apply border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50;
+  }
+  .btn-ghost-dark {
+    @apply border border-white/40 bg-transparent text-white hover:bg-white/10;
+  }
+  .btn-danger {
+    @apply bg-danger-600 text-white hover:bg-danger-700;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+  /* Hero-scale call to action (the /app download button). Larger padding and
+     type than the default, but deliberately not a different colour set — a
+     second visual weight for primary buttons is how a design system ends up
+     with three shades of green nobody remembers the rule for. */
+  .btn-lg {
+    @apply px-6 py-3.5 text-base;
+  }
+  .btn-block {
+    @apply w-full;
+  }
+
+  /* Form controls */
+  .form-label {
+    @apply mb-1.5 block text-sm font-medium text-neutral-700;
+  }
+  .form-input {
+    @apply block w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2.5 text-sm
+      text-neutral-900 placeholder-neutral-400 shadow-sm transition
+      focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/25
+      disabled:cursor-not-allowed disabled:bg-neutral-100;
+  }
+  .form-error {
+    @apply mt-1.5 text-xs font-medium text-danger-600;
+  }
+  .form-help {
+    @apply mt-1.5 text-xs text-neutral-500;
+  }
+
+  /* Date field — the DD-MM-YYYY row, driven by resources/js/date-field.js.
+
+     The wrapper is the positioning context for two overlays: the calendar
+     glyph, and the real `<input type="date">` sitting transparently on top of
+     it. That overlay is why the picker works with no library and no
+     `showPicker()` feature test — it is an ordinary input receiving an
+     ordinary tap, and the OS does the rest (wheel on iOS, calendar on Android
+     and desktop).
+
+     Only the icon area is covered: the rest of the field stays a text input,
+     so tapping it on a phone raises the number pad instead of a date wheel —
+     typing six digits is the faster way to enter a date anyway. */
+  .date-field {
+    position: relative;
+  }
+  .date-field-input {
+    padding-right: 2.75rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.03em;
+  }
+  .date-field-picker {
+    @apply pointer-events-none absolute inset-y-0 right-0 flex w-11 items-center justify-center text-neutral-400;
+  }
+  .date-field-picker svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+  .date-field-native {
+    @apply pointer-events-auto absolute inset-0 h-full w-full cursor-pointer border-0 bg-transparent p-0 opacity-0;
+  }
+
+  /* Badges / tags */
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+  .badge-success {
+    @apply bg-success-50 text-success-700;
+  }
+  .badge-warning {
+    @apply bg-warning-50 text-warning-700;
+  }
+  .badge-danger {
+    @apply bg-danger-50 text-danger-700;
+  }
+  .badge-info {
+    @apply bg-info-50 text-info-700;
+  }
+  .badge-neutral {
+    @apply bg-neutral-100 text-neutral-600;
+  }
+
+  /* In-flight statuses — pending / processing / review.
+
+     A rotating ring drawn in the space to the left of the label, so "somebody
+     is working on this" reads as motion instead of as a word you have to know.
+     The class is appended by StatusPresenter::badge(), which is the single
+     source both the Twig badge and the polled `status_badge` value come from —
+     a row that flips to `processing` from an AJAX update animates exactly like
+     one the server rendered.
+
+     padding-left reserves the room the absolutely-positioned ring sits in,
+     rather than letting it overlap the label it was meant to introduce. */
+  .badge-loading {
+    position: relative;
+    padding-left: 1.5rem;
+  }
+  .badge-loading::before {
+    content: '';
+    position: absolute;
+    left: 0.5rem;
+    top: 50%;
+    width: 0.65rem;
+    height: 0.65rem;
+    margin-top: -0.325rem;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 9999px;
+    animation: badge-spin 0.7s linear infinite;
+  }
+
+  /* Sidebar links */
+  .nav-link {
+    @apply flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-neutral-600
+      transition-colors duration-150 hover:bg-primary-50 hover:text-primary-700
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2;
+  }
+  /* `relative` is load-bearing: it is what the rail below is positioned against.
+     The geometry itself lives in the ::before rule, which is more specific than
+     any utility an @apply here could set, so it must not be duplicated inline. */
+  .nav-link-active {
+    @apply relative bg-primary-50 text-primary-700 font-semibold;
+  }
+  .nav-link-active::before {
+    content: '';
+    position: absolute;
+    left: -3px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 60%;
+    background: currentColor;
+    border-radius: 0 2px 2px 0;
+  }
+
+  /* Sidebar groups. The hairline is an adjacent-sibling rule so it never draws
+     above the first group, and the icon that used to sit beside the label is
+     gone: six coloured glyphs up the column spent the same accent the active
+     row needs, and the divider already says where one group ends. */
+  .sidebar-group {
+    @apply mb-1;
+  }
+  .sidebar-group + .sidebar-group {
+    @apply mt-4 border-t border-neutral-100 pt-4;
+  }
+
+  /* Sidebar group headers */
+  .sidebar-group-header {
+    @apply tap-target flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold text-neutral-500
+      transition-colors duration-150 hover:bg-neutral-50 hover:text-neutral-700
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2;
+  }
+  /* The group holding the current page: darker than its neighbours, so the eye
+     lands on the section the visitor is in before it lands on the link. */
+  .sidebar-group-header-open {
+    @apply text-neutral-800;
+  }
+  .sidebar-chevron {
+    @apply h-4 w-4 shrink-0 text-neutral-400 transition-transform duration-200;
+  }
+  .sidebar-chevron.rotate-180 {
+    transform: rotate(180deg);
+  }
+
+  /* Sidebar items container. The slide-down replays on every x-show toggle
+     (display none -> block), which is what gives the group its open/close
+     movement without the collapse plugin. */
+  .sidebar-items {
+    @apply mt-0.5 space-y-0.5 animate-slide-down;
+  }
+
+  /* Help card — a static footnote, so it recedes rather than competing with the
+     links above it for the same green. */
+  .sidebar-help-card {
+    @apply mt-6 rounded-xl bg-neutral-50 p-4 text-center border border-neutral-200
+      animate-fade-in;
+  }
+
+  /* Tables */
+  .table-base {
+    @apply w-full min-w-[640px] text-left text-sm;
+  }
+  .table-base thead th {
+    @apply whitespace-nowrap border-b border-neutral-200 bg-neutral-50 px-4 py-3 text-xs font-semibold uppercase tracking-wide text-neutral-500;
+  }
+  .table-base tbody td {
+    @apply border-b border-neutral-100 px-4 py-3 align-middle text-neutral-700;
+  }
+  .table-base tbody tr:hover {
+    @apply bg-neutral-50/70;
+  }
+
+  /* Chips */
+  .chip {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-neutral-200 bg-white px-4 py-2
+      text-sm font-medium text-neutral-600 transition hover:border-primary-300 hover:text-primary-700;
+  }
+  .chip-active {
+    @apply border-primary-600 bg-primary-600 text-white hover:text-white;
+  }
+
+  /* Alert */
+  .alert {
+    @apply mb-6 flex items-start gap-3 rounded-lg border px-4 py-3 text-sm;
+  }
+  .alert-success {
+    @apply border-success-200 bg-success-50 text-success-700;
+  }
+  .alert-danger {
+    @apply border-danger-200 bg-danger-50 text-danger-700;
+  }
+  .alert-info {
+    @apply border-info-200 bg-info-50 text-info-700;
+  }
+  .alert-warning {
+    @apply border-warning-200 bg-warning-50 text-warning-700;
+  }
+  /* The browser-permission-denied standing bar (push-reminder.twig) ships
+     with the `hidden` attribute and is revealed by push-prompt.js. Preflight's
+     `[hidden]` lives in @layer base, so components' `.alert` display:flex wins
+     and the attribute alone would not hide it — pin it here, the same way
+     `.push-prompt[hidden]` is pinned below. */
+  .alert[hidden] {
+    display: none;
+  }
+
+  /* ============================================================
+   * Confirmation dialog — the replacement for window.confirm().
+   *
+   * Every destructive or money-moving action on the admin desks asks twice, and
+   * the native dialog cannot say anything the page wants to say: no tone, no
+   * amount set apart from the running prose, no way to state what the decision
+   * actually does. So the four tones below are the point of the component, not
+   * decoration — `danger` for a delete, `money` for a ledger move, `warn` for
+   * irreversible-but-not-destructive, `neutral` for routine state changes.
+   *
+   * The amount band is the other half of it. An admin deciding whether to
+   * release ৳ 18,400 should read the figure before the sentence, not find it
+   * inside one.
+   * ============================================================ */
+
+  .th-confirm-backdrop {
+    @apply fixed inset-0 z-[100] flex items-center justify-center p-4;
+    background-color: rgb(8 63 49 / 0.5);
+    backdrop-filter: blur(3px);
+  }
+  /* Same reason as `.alert[hidden]` above: this rule sets `display:flex`, which
+     would beat the `hidden` attribute, and the dialog ships hidden. */
+  .th-confirm-backdrop[hidden] {
+    display: none;
+  }
+
+  .th-confirm {
+    @apply relative w-full max-w-md rounded-2xl bg-white px-6 py-6 text-center shadow-lg;
+    animation: th-confirm-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* The tone medallion. Sized and placed as the one loud element so the eye
+     lands on the severity before it reads the sentence. */
+  .th-confirm-icon {
+    @apply mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full;
+    @apply bg-danger-50 text-danger-600;
+  }
+  .th-confirm-glyph {
+    @apply h-6 w-6;
+  }
+
+  .th-confirm-title {
+    @apply text-lg font-extrabold text-neutral-900;
+  }
+
+  /* Read before the prose, so the figure is never scrolled past. */
+  .th-confirm-amount {
+    @apply mx-auto mb-3 flex flex-col gap-0.5 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3;
+  }
+  .th-confirm-amount[hidden] {
+    display: none;
+  }
+  .th-confirm-amount-value {
+    @apply text-2xl font-extrabold tabular-nums text-primary-800;
+  }
+  .th-confirm-amount-label {
+    @apply text-xs font-medium text-primary-700;
+  }
+
+  .th-confirm-message {
+    @apply mt-1 text-sm leading-relaxed text-neutral-600;
+  }
+
+  /* The consequences, one per line — a single sentence cannot make a list
+     scannable, and this is where "what exactly will happen" belongs. */
+  .th-confirm-bullets {
+    @apply mt-3 flex list-none flex-col gap-1.5 text-start;
+  }
+  .th-confirm-bullets[hidden] {
+    display: none;
+  }
+  .th-confirm-bullets li {
+    @apply relative ps-5 text-sm text-neutral-600;
+  }
+  .th-confirm-bullets li::before {
+    content: '';
+    @apply absolute start-[7px] top-[0.6em] h-1.5 w-1.5 rounded-full bg-primary-500;
+  }
+
+  .th-confirm-actions {
+    @apply mt-5 flex flex-col-reverse gap-2 sm:flex-row;
+  }
+  /* Stacked full-width on a phone, side by side above it. The confirm button
+     carries the verb, so it is the wider of the two on small screens.
+
+     `flex-1` on both would split the row evenly and wrap a long confirm label
+     ("অনুমোদন করুন — ৳ 1,250.00 আয়") onto a second line, which reads as a
+     different button. So only the cancel takes the free space: the confirm
+     label is then never narrower than it needs to be. */
+  .th-confirm-actions .btn {
+    @apply whitespace-nowrap;
+  }
+  .th-confirm-actions [data-confirm-cancel] {
+    @apply flex-1;
+  }
+
+  .th-confirm .btn-confirm {
+    @apply bg-danger-600 text-white hover:bg-danger-700;
+  }
+
+  /* ---- Tone variants: one rule each, everything else is inherited ---- */
+  .th-confirm-backdrop[data-tone='money'] .th-confirm-icon {
+    @apply bg-primary-50 text-primary-600;
+  }
+  .th-confirm-backdrop[data-tone='money'] .btn-confirm {
+    @apply bg-primary-600 hover:bg-primary-700;
+  }
+
+  .th-confirm-backdrop[data-tone='warn'] .th-confirm-icon {
+    @apply bg-warning-50 text-warning-600;
+  }
+  .th-confirm-backdrop[data-tone='warn'] .btn-confirm {
+    @apply bg-warning-600 hover:bg-warning-700;
+  }
+
+  .th-confirm-backdrop[data-tone='neutral'] .th-confirm-icon {
+    @apply bg-info-50 text-info-600;
+  }
+  .th-confirm-backdrop[data-tone='neutral'] .btn-confirm {
+    @apply bg-info-600 hover:bg-info-700;
+  }
+  .th-confirm-backdrop[data-tone='neutral'] .th-confirm-amount {
+    @apply border-info-200 bg-info-50;
+  }
+  .th-confirm-backdrop[data-tone='neutral'] .th-confirm-amount-value {
+    @apply text-info-700;
+  }
+  .th-confirm-backdrop[data-tone='neutral'] .th-confirm-amount-label {
+    @apply text-info-600;
+  }
+}
+
+/* Opened from JS on every call, so the keyframe is declared outside @layer for
+   the same reason `.badge-spin` is: Tailwind scans for class names, never for
+   animation names, and a referenced keyframe inside a layer is not guaranteed
+   to survive the purge. */
+@keyframes th-confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* In-flight status spinner (`.badge-loading`, above).
+   Declared outside @layer so it is never purged: keyframes are referenced by
+   name from the rule above, and Tailwind only scans for class names. */
+@keyframes badge-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Outside the layer as well, so it outranks the layered rule it overrides.
+   A spinner that keeps rotating for somebody who asked the OS for less motion
+   is exactly the kind of animation that prompt exists to stop. */
+@media (prefers-reduced-motion: reduce) {
+  .badge-loading::before {
+    animation: none;
+    border-right-color: transparent;
+  }
+}
+
+/* ————— Service-hub skeletons —————
+
+   The dashboard grid draws placeholder cards while the catalogue fetch is
+   in flight and again while the next window appends (see index.twig). A flat
+   gray box says "blank"; the light sweeping across it says "still working",
+   which is the difference between a grid that looks broken and one that
+   looks like it is about to fill. Keyframes live out here beside .badge-spin
+   for the same reason: Tailwind purges class names, not @keyframes names —
+   and the name is what the rule above references. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: #f5f5f5; /* neutral-100 */
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Sidebar animations */
+@keyframes slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-slide-down {
+  animation: slide-down 0.2s ease-out forwards;
+}
+
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out forwards;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after {
+    animation: none;
+  }
+  .animate-slide-down,
+  .animate-fade-in {
+    animation: none;
+  }
+}
+
+/* ============================================================
+ * Category accent palette
+ * ------------------------------------------------------------
+ * Deliberately OUTSIDE @layer components: the class names are built at
+ * runtime (`accent-{{ key }}` in Twig, `'accent-' + x` in Alpine), so Tailwind
+ * never sees them in a template and would drop every rule declared inside a
+ * layer. Plain CSS is passed through untouched, which is what a dynamic palette
+ * needs. Keep this list in sync with App\Service\CategoryAccent::PALETTE.
+ * ============================================================ */
+
+.accent-emerald { --accent: #0d8f68; --accent-soft: #ecfdf5; --accent-line: #a7f3d0; --accent-ink: #0b6e51; --accent-on: #ffffff; }
+.accent-teal { --accent: #0d9488; --accent-soft: #f0fdfa; --accent-line: #99f6e4; --accent-ink: #0f766e; --accent-on: #ffffff; }
+.accent-sky { --accent: #0284c7; --accent-soft: #f0f9ff; --accent-line: #bae6fd; --accent-ink: #0369a1; --accent-on: #ffffff; }
+.accent-indigo { --accent: #4f46e5; --accent-soft: #eef2ff; --accent-line: #c7d2fe; --accent-ink: #3730a3; --accent-on: #ffffff; }
+.accent-violet { --accent: #7c3aed; --accent-soft: #f5f3ff; --accent-line: #ddd6fe; --accent-ink: #5b21b6; --accent-on: #ffffff; }
+.accent-fuchsia { --accent: #c026d3; --accent-soft: #fdf4ff; --accent-line: #f5d0fe; --accent-ink: #86198f; --accent-on: #ffffff; }
+.accent-rose { --accent: #e11d48; --accent-soft: #fff1f2; --accent-line: #fecdd3; --accent-ink: #9f1239; --accent-on: #ffffff; }
+.accent-orange { --accent: #ea580c; --accent-soft: #fff7ed; --accent-line: #fed7aa; --accent-ink: #c2410c; --accent-on: #ffffff; }
+.accent-amber { --accent: #d97706; --accent-soft: #fffbeb; --accent-line: #fde68a; --accent-ink: #b45309; --accent-on: #ffffff; }
+.accent-lime { --accent: #4d7c0f; --accent-soft: #f7fee7; --accent-line: #d9f99d; --accent-ink: #3f6212; --accent-on: #ffffff; }
+.accent-cyan { --accent: #0891b2; --accent-soft: #ecfeff; --accent-line: #a5f3fc; --accent-ink: #155e75; --accent-on: #ffffff; }
+.accent-slate { --accent: #475569; --accent-soft: #f8fafc; --accent-line: #cbd5e1; --accent-ink: #334155; --accent-on: #ffffff; }
+
+/* ------------------------------------------------------------
+ * Dark-mode accent palette
+ * ------------------------------------------------------------
+ * The light values above are 500-900 shades: a solid `var(--accent)` button
+ * with white text, and a near-white `var(--accent-soft)` fill. Both break on a
+ * dark surface — the soft fill becomes a glowing white block, and the 500
+ * shade is too dark to read as a label against a dark card. So each hue gets
+ * a second, dark-tuned set:
+ *
+ *   --accent      lighter (300-400) so it reads as text/mark on dark
+ *   --accent-soft 900-950, a dark tinted fill instead of a near-white one
+ *   --accent-line 700-800, a border you can see but that does not glare
+ *   --accent-ink  200-300, the readable text tone
+ *   --accent-on   900, because a dark solid button now needs dark text
+ *
+ * Same keep-in-sync rule as the table above — AccentPaletteCssTest asserts
+ * both tables cover every key in CategoryAccent::PALETTE with all five tokens.
+ * ------------------------------------------------------------ */
+
+/* Trigger: an explicit `.dark` class on <html>, set by the app's theme switcher.
+   Deliberately NOT `@media (prefers-color-scheme: dark)`: these tokens are
+   tuned for a dark *page*, so honouring the OS setting today would paint dark
+   chips onto the still-light cards and put light accent text on `text-neutral-800`
+   — unreadable. Wire the media query in when the surfaces get a dark theme too. */
+
+/* Kept in lockstep with the light table above by AccentPaletteCssTest, which
+   asserts both tables cover every key in CategoryAccent::PALETTE. */
+.dark .accent-emerald { --accent: #34d399; --accent-soft: #062a20; --accent-line: #0f5138; --accent-ink: #6ee7b7; --accent-on: #052e23; }
+.dark .accent-teal { --accent: #2dd4bf; --accent-soft: #042a27; --accent-line: #115e56; --accent-ink: #5eead4; --accent-on: #042f2e; }
+.dark .accent-sky { --accent: #38bdf8; --accent-soft: #082a3c; --accent-line: #0c4a6e; --accent-ink: #7dd3fc; --accent-on: #082f49; }
+.dark .accent-indigo { --accent: #818cf8; --accent-soft: #1e1e4a; --accent-line: #3730a3; --accent-ink: #a5b4fc; --accent-on: #1e1b4b; }
+.dark .accent-violet { --accent: #a78bfa; --accent-soft: #241a47; --accent-line: #4c1d95; --accent-ink: #c4b5fd; --accent-on: #2e1065; }
+.dark .accent-fuchsia { --accent: #e879f9; --accent-soft: #3b0a44; --accent-line: #701a75; --accent-ink: #f0abfc; --accent-on: #4a044e; }
+.dark .accent-rose { --accent: #fb7185; --accent-soft: #3d0a18; --accent-line: #9f1239; --accent-ink: #fda4af; --accent-on: #4c0519; }
+.dark .accent-orange { --accent: #fb923c; --accent-soft: #3a1607; --accent-line: #9a3412; --accent-ink: #fdba74; --accent-on: #431407; }
+.dark .accent-amber { --accent: #fbbf24; --accent-soft: #3a2405; --accent-line: #92400e; --accent-ink: #fcd34d; --accent-on: #451a03; }
+.dark .accent-lime { --accent: #a3e635; --accent-soft: #1e2a08; --accent-line: #4d7c0f; --accent-ink: #bef264; --accent-on: #1a2e05; }
+.dark .accent-cyan { --accent: #22d3ee; --accent-soft: #05272e; --accent-line: #155e75; --accent-ink: #67e8f9; --accent-on: #083344; }
+.dark .accent-slate { --accent: #94a3b8; --accent-soft: #171e29; --accent-line: #334155; --accent-ink: #cbd5e1; --accent-on: #0f172a; }
+
+/* ============================================================
+ * Payment method brand palette
+ * ============================================================
+ * The recharge flow shows bKash / Nagad / Rocket, and users identify those
+ * three by their published brand colours long before they read the label.
+ * So each method gets its real hue here and every surface around it — the
+ * picker card, the amount panel, the submit button, the history dot — is
+ * tinted from it.
+ *
+ * The rules between the markers below are GENERATED. `npm run build` derives
+ * them from App\Service\PaymentBrand::BRANDS, which is the only place a
+ * payment colour is stored: `--pay` is the brand colour itself and the other
+ * four tokens are its hue at a fixed lightness, computed in
+ * App\Service\PaymentBrandPalette so the light and dark tables cannot disagree.
+ * To change a brand, edit BRANDS and rebuild. `php scripts/generate-pay-palette.php`
+ * regenerates the block on its own; PaymentBrandPaletteTest fails if what is
+ * committed here is stale.
+ *
+ * Same two rules as the accent palette above, for the same two reasons: the
+ * class names are built at runtime (`pay-{{ key }}` in Twig), so these rules
+ * must stay OUTSIDE @layer or Tailwind purges them silently; and the dark
+ * table exists because a near-white `soft` fill and a white `on` do not
+ * survive a dark card.
+ * ============================================================ */
+
+/* >>> generated by scripts/generate-pay-palette.php — do not edit >>> */
+/* Light. `--pay` is the brand colour from PaymentBrand::BRANDS; the
+   other four are this class's fixed tints of its hue. */
+.pay-bkash { --pay: #e2136e; --pay-soft: #f8e8ef; --pay-line: #f2bbd3; --pay-ink: #780d3c; --pay-on: #ffffff; }
+.pay-nagad { --pay: #ee1c25; --pay-soft: #f8e8e8; --pay-line: #f2babd; --pay-ink: #8c0e13; --pay-on: #ffffff; }
+.pay-rocket { --pay: #8b3392; --pay-soft: #f4ebf4; --pay-line: #e4c6e6; --pay-ink: #401943; --pay-on: #ffffff; }
+
+/* An unbranded fallback, so `cssClass()` can hand the template a class name
+   for a method it does not know and the card still renders in the site
+   primary rather than with every `var(--pay)` resolving to nothing. */
+.pay-default { --pay: #0d8f68; --pay-soft: #e8f8f3; --pay-line: #bbf1e1; --pay-ink: #0a523c; --pay-on: #ffffff; }
+
+/* Dark, same hues re-lit for a dark card: see the header note. */
+.dark .pay-bkash { --pay: #f075ab; --pay-soft: #390c20; --pay-line: #901c4f; --pay-ink: #e4dde0; --pay-on: #4a0c27; }
+.dark .pay-nagad { --pay: #f3878c; --pay-soft: #3e0d0f; --pay-line: #9d1d22; --pay-ink: #eee8e9; --pay-on: #510c0f; }
+.dark .pay-rocket { --pay: #c472ca; --pay-soft: #241126; --pay-line: #5c2a60; --pay-ink: #ccc5cc; --pay-on: #2f1431; }
+.dark .pay-default { --pay: #51ebbd; --pay-soft: #08241b; --pay-line: #125b45; --pay-ink: #abbdb8; --pay-on: #082f23; }
+/* <<< generated — rerun `php scripts/generate-pay-palette.php` <<< */
+
+
+
+
+
+/* ————— Payment brand components ————— */
+
+/* The method card on the step-1 picker.
+   Unlayered, and that is the whole point: Tailwind would otherwise let the
+   `border-neutral-200` utility in the template outrank `.pay-option`, and
+   `is-active` — added and removed by Alpine at runtime — would never repaint
+   the card. The utilities keep doing layout and spacing; colour comes from
+   here. */
+.pay-option {
+  border-color: #e5e7eb;
+}
+.pay-option:hover {
+  border-color: #d1d5db;
+}
+.pay-option.is-active {
+  border-color: var(--pay);
+  background-color: var(--pay-soft);
+}
+.pay-option.is-active .pay-option-label {
+  color: var(--pay-ink);
+}
+.pay-option-label {
+  color: #1f2937;
+}
+
+/* The "pay ৳ 500" panel and its two tones on the step-2 page. */
+.pay-panel {
+  background-color: var(--pay-soft);
+}
+.pay-panel-eyebrow,
+.pay-panel-amount {
+  color: var(--pay-ink);
+}
+
+/* A solid brand fill — the submit button and the copy-wallet button. */
+.pay-accent-bg {
+  background-color: var(--pay);
+  color: var(--pay-on);
+}
+.pay-accent-bg:hover {
+  background-color: var(--pay-ink);
+}
+
+/* Brand-coloured text and the 8px method dot in the request history. */
+.pay-ink {
+  color: var(--pay-ink);
+}
+.pay-dot {
+  background-color: var(--pay);
+}
+
+/* The official marks are all WIDE wordmarks — bKash 2.7:1, Nagad 3.0:1, Rocket
+   1.6:1 — and they are wildly different from each other. So nothing here sets a
+   width: every logo is pinned to one height and `max-width` is only the guard
+   rail for a narrow card, which stops a long wordmark from pushing the label
+   out of the picker. Equal heights across the three cards is what makes the row
+   read as deliberate rather than as three differently-sized images.
+
+   The viewBoxes under public/assets/brand/payment/ are trimmed to the visible
+   artwork, so this height is the height of the wordmark itself, not of the
+   empty margin the files were exported with. */
+.pay-mark {
+  display: block;
+  flex: none;
+  height: 2rem;
+  width: auto;
+  max-width: 100%;
+}
+.pay-mark-sm {
+  height: 1.25rem;
+  width: auto;
+  max-width: 100%;
+}
+
+/* The fallback tile, drawn only when a logo file is missing. It has to keep the
+   old square box, because initials are a different shape problem entirely and
+   the card must not resize itself because of a deploy. */
+.pay-mark-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.5rem;
+}
+
+/* ============================================================
+ * Lucide icon picker
+ * ------------------------------------------------------------
+ * Unlayered, and for a sharper version of the accent-palette
+ * reason: `is-active` and `icon-picker-input--invalid` are toggled by
+ * Alpine at runtime, and the tiles' glyphs are `<use href>` built from a
+ * typed string. None of those class names appear literally in a template,
+ * so a layered rule would be purged and the selected tile would never
+ * repaint.
+ *
+ * Colour runs through custom properties on the wrapper, so dark mode is one
+ * override block instead of a second copy of every rule. Dark trigger is an
+ * explicit `.dark` class, matching the accent and payment tables above.
+ * ============================================================ */
+
+.icon-picker {
+  --ip-line: #e5e7eb;
+  --ip-surface: #ffffff;
+  --ip-soft: #f9fafb;
+  --ip-ink: #111827;
+  --ip-muted: #6b7280;
+  --ip-hover: #f3f4f6;
+  --ip-accent: #0d8f68;
+  --ip-accent-soft: #ecfdf5;
+  --ip-ring: rgb(16 185 129 / 0.25);
+  --ip-danger: #dc2626;
+  --ip-danger-ring: rgb(220 38 38 / 0.15);
+  position: relative;
+}
+.dark .icon-picker {
+  --ip-line: #374151;
+  --ip-surface: #111827;
+  --ip-soft: #1f2937;
+  --ip-ink: #f3f4f6;
+  --ip-muted: #9ca3af;
+  --ip-hover: #1f2937;
+  --ip-accent: #34d399;
+  --ip-accent-soft: #062a20;
+  --ip-ring: rgb(52 211 153 / 0.25);
+  --ip-danger: #f87171;
+  --ip-danger-ring: rgb(248 113 113 / 0.2);
+}
+
+/* The row: live preview · text input · toggle. Explicit min-heights rather
+   than matching padding, so a long Bengali label can never make the button
+   sit a pixel shorter than the box beside it. */
+.icon-picker-field {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.icon-picker-field .form-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 2.625rem;
+}
+.icon-picker-preview {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.625rem;
+  min-height: 2.625rem;
+  border: 1px solid var(--ip-line);
+  border-radius: 0.5rem;
+  background-color: var(--ip-soft);
+  color: var(--ip-ink);
+}
+.icon-picker-preview-glyph {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.icon-picker-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.625rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--ip-line);
+  border-radius: 0.5rem;
+  background-color: var(--ip-surface);
+  color: var(--ip-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.icon-picker-toggle:hover {
+  background-color: var(--ip-hover);
+}
+
+/* A name that is not in the sprite renders as blank space, so say so — and
+   clear the tint as soon as the typo is fixed rather than leaving a red box
+   behind a valid value. */
+.icon-picker-input--invalid {
+  border-color: var(--ip-danger);
+  box-shadow: 0 0 0 3px var(--ip-danger-ring);
+}
+.icon-picker-warning {
+  color: var(--ip-danger);
+}
+
+/* The panel floats over the rest of the form, so it carries its own surface,
+   border and shadow rather than borrowing the card it sits in. */
+.icon-picker-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.375rem);
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border: 1px solid var(--ip-line);
+  border-radius: 0.75rem;
+  background-color: var(--ip-surface);
+  box-shadow: 0 12px 32px -6px rgb(8 63 49 / 0.16);
+}
+
+.icon-picker-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.icon-picker-search-glyph {
+  position: absolute;
+  left: 0.625rem;
+  width: 1rem;
+  height: 1rem;
+  color: var(--ip-muted);
+  pointer-events: none;
+}
+.icon-picker-search-input {
+  width: 100%;
+  padding: 0.5rem 0.625rem 0.5rem 2.125rem;
+  border: 1px solid var(--ip-line);
+  border-radius: 0.5rem;
+  background-color: var(--ip-soft);
+  color: var(--ip-ink);
+  font-size: 0.8125rem;
+  outline: none;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.icon-picker-search-input:focus {
+  border-color: var(--ip-accent);
+  box-shadow: 0 0 0 3px var(--ip-ring);
+}
+.icon-picker-search-input::placeholder {
+  color: var(--ip-muted);
+}
+
+.icon-picker-status {
+  padding: 0.75rem 0.25rem;
+  color: var(--ip-muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.icon-picker-status--error {
+  color: var(--ip-danger);
+}
+
+/* Six columns on a desktop form, fewer on a phone. The grid scrolls rather
+   than growing, so opening the panel never pushes the Save button down. */
+.icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.25rem, 1fr));
+  gap: 0.25rem;
+  max-height: 17rem;
+  overflow-y: auto;
+}
+.icon-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background-color: transparent;
+  color: var(--ip-ink);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.icon-tile:hover {
+  background-color: var(--ip-hover);
+}
+.icon-tile.is-active {
+  border-color: var(--ip-accent);
+  background-color: var(--ip-accent-soft);
+  color: var(--ip-accent);
+}
+.icon-tile-glyph {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+/* Keyboard focus needs to be visible on 1636 buttons. */
+.icon-tile:focus-visible,
+.icon-picker-toggle:focus-visible,
+.icon-picker-more:focus-visible {
+  outline: 2px solid var(--ip-accent);
+  outline-offset: 1px;
+}
+
+.icon-picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1px solid var(--ip-line);
+  padding-top: 0.5rem;
+}
+.icon-picker-count {
+  color: var(--ip-muted);
+  font-size: 0.75rem;
+}
+.icon-picker-count-rest {
+  opacity: 0.8;
+}
+.icon-picker-more {
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  color: var(--ip-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.icon-picker-more:hover {
+  background-color: var(--ip-hover);
+}
+
+/* ============================================================
+ * Image drop zone
+ * ------------------------------------------------------------
+ * Unlayered for the icon-picker's reason: `is-drop-target` is
+ * added and removed by Alpine while a file is being dragged, and
+ * a layered rule would lose the race to a utility on the same
+ * element — the zone would stop lighting up the moment a
+ * `border-*` class was added next to it.
+ *
+ * The input is visually hidden rather than `display:none`, so it
+ * stays in the tab order and the zone is reachable by keyboard;
+ * the ring is painted on `.image-drop:focus-within` instead.
+ * Colour runs through custom properties again, so dark mode is
+ * one override block rather than a second copy of every rule.
+ * ============================================================ */
+
+.image-field {
+  --im-line: #e5e7eb;
+  --im-surface: #ffffff;
+  --im-soft: #f9fafb;
+  --im-ink: #111827;
+  --im-muted: #6b7280;
+  --im-hover: #f3f4f6;
+  --im-accent: #0d8f68;
+  --im-accent-soft: #ecfdf5;
+  --im-ring: rgb(16 185 129 / 0.25);
+  --im-danger: #dc2626;
+  position: relative;
+}
+.dark .image-field {
+  --im-line: #374151;
+  --im-surface: #111827;
+  --im-soft: #1f2937;
+  --im-ink: #f3f4f6;
+  --im-muted: #9ca3af;
+  --im-hover: #1f2937;
+  --im-accent: #34d399;
+  --im-accent-soft: #062a20;
+  --im-ring: rgb(52 211 153 / 0.25);
+  --im-danger: #f87171;
+}
+
+.image-drop {
+  position: relative;
+  border: 2px dashed var(--im-line);
+  border-radius: 0.75rem;
+  background-color: var(--im-soft);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+/* A file is over the zone right now. */
+.image-drop.is-drop-target {
+  border-color: var(--im-accent);
+  background-color: var(--im-accent-soft);
+}
+/* The hidden input is focused, so the ring has to be drawn here. */
+.image-drop:focus-within {
+  border-color: var(--im-accent);
+  box-shadow: 0 0 0 3px var(--im-ring);
+}
+
+.image-drop-label {
+  display: flex;
+  cursor: pointer;
+}
+.image-drop-label > span {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 1.25rem 0.75rem;
+  text-align: center;
+}
+
+.image-drop-glyph {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-bottom: 0.25rem;
+  color: var(--im-muted);
+}
+.image-drop-title {
+  color: var(--im-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.image-drop-hint {
+  max-width: 28rem;
+  color: var(--im-muted);
+  font-size: 0.75rem;
+}
+
+/* The preview. Fixed height and `object-fit: contain` so a panorama and a
+   passport photo both sit in a box that does not resize as the user tries
+   different files — a zone that grows on every swap makes the form jump. */
+.image-drop-preview {
+  flex-direction: row !important;
+  gap: 0.75rem !important;
+  padding: 0.75rem !important;
+  text-align: left !important;
+}
+.image-drop-img {
+  flex: none;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--im-line);
+  background-color: var(--im-surface);
+  object-fit: contain;
+}
+.image-drop-meta {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.125rem;
+}
+.image-drop-name {
+  overflow: hidden;
+  color: var(--im-ink);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.image-drop-size {
+  color: var(--im-muted);
+  font-size: 0.75rem;
+}
+
+/* Visually hidden, focusable, and *not* `display:none` — a display:none input
+   is dropped from the tab order, which would leave the zone reachable by mouse
+   alone. 1px, clipped, and still announced by a screen reader. */
+.image-drop-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.image-drop-clear {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--im-line);
+  border-radius: 0.375rem;
+  background-color: var(--im-surface);
+  color: var(--im-muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.image-drop-clear:hover {
+  background-color: var(--im-hover);
+  color: var(--im-danger);
+}
+.image-drop-clear svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.image-drop-clear:focus-visible {
+  outline: 2px solid var(--im-accent);
+  outline-offset: 1px;
+}
+
+/* ————— Mobile friendliness ————— */
+
+/* iOS Safari auto-zooms inputs with font-size < 16px.
+   Keep 16px on phones (<640px), 14px on larger screens.
+   Placed after all component definitions so it wins the cascade. */
+.form-input {
+  font-size: 16px;
+}
+@media (min-width: 640px) {
+  .form-input {
+    font-size: 0.875rem;
+  }
+}
+
+/* Comfortable touch targets on phones for small actions. */
+@media (max-width: 639.98px) {
+  .btn-sm {
+    @apply px-3.5 py-2 text-[13px];
+    min-height: 40px;
+  }
+  .chip {
+    @apply px-4 py-2.5;
+  }
+  table {
+    min-width: 40rem;
+  }
+  /* 11px metadata (timestamps, error strings, hint text) is fine on a desktop
+     monitor but sits below the legibility floor on a phone held at arm's
+     length. Flooring it here beats re-declaring `text-xs` in two dozen
+     templates, and it is a no-op from `sm` upwards. Unlayered, so it outranks
+     the generated utility the same way `.btn-sm` does above. */
+  .text-\[11px\] {
+    font-size: 0.75rem;
+  }
+  /* Opt-in minimum 40px touch target. Several header and inline controls are
+     deliberately compact for desktop density; on a phone they grow to something
+     a thumb can actually hit. Scoped to an explicit class rather than a blanket
+     `a`/`button` rule, which would stretch links sitting inside prose. */
+  .tap-target {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    min-width: 2.5rem;
+  }
+  /* Bare checkboxes are 13–16px square no matter what min-height says, so the
+     tappable area has to come from the label row wrapping them. */
+  .tap-row {
+    @apply flex min-h-[2.5rem] items-center gap-2 py-1.5;
+  }
+  /* 36px icon tiles are fine with a mouse and too small with a thumb, so the
+     icon-picker grid steps up to 44px on phones — fewer columns, same count. */
+  .icon-tile {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+/* ============================================================
+ * App install banner
+ *
+ * A fixed bar at the bottom of every page offering the Android
+ * APK, shown only on an Android phone that is not already running
+ * the app. `app-install.js` decides that and removes the `hidden`
+ * attribute; the rules here are unconditional so the element can
+ * never flash before the script runs — it ships hidden in the
+ * markup and is only ever revealed from JS.
+ *
+ * `env(safe-area-inset-bottom)` matters on notched phones: without
+ * it the bar sits underneath the gesture bar and the close button
+ * is unhittable.
+ * ============================================================ */
+.app-install {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  background: #ffffff;
+  border-top: 1px solid rgb(8 63 49 / 0.1);
+  box-shadow: 0 -8px 24px -12px rgb(8 63 49 / 0.35);
+}
+.app-install[hidden] {
+  display: none;
+}
+.app-install-close {
+  position: absolute;
+  top: -0.6rem;
+  right: 0.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #6b7280;
+  box-shadow: 0 1px 4px rgb(8 63 49 / 0.2);
+}
+.app-install-close:hover {
+  color: #083f31;
+}
+
+/* The banner is the bottom-most thing on a phone, so the page needs room to
+   scroll past it or the footer ends up permanently underneath. */
+body.app-install-visible {
+  padding-bottom: 5.5rem;
+}
+
+/* ============================================================
+ * Push permission prompt
+ *
+ * A second fixed bar offering browser notifications, shown only
+ * where a decision is still open. `push-prompt.js` removes the
+ * `hidden` attribute; the rules are unconditional so the element
+ * can never flash before the script runs.
+ *
+ * It and the install banner share the same slot on purpose: two
+ * bars stacked on a phone cover the whole screen and nobody reads
+ * either. Whichever is visible wins, and dismissing one hands the
+ * space back to the other.
+ * ============================================================ */
+.push-prompt {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 61;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  background: #ffffff;
+  border-top: 1px solid rgb(8 63 49 / 0.1);
+  box-shadow: 0 -8px 24px -12px rgb(8 63 49 / 0.35);
+}
+.push-prompt[hidden] {
+  display: none;
+}
+.push-prompt-close {
+  position: absolute;
+  top: -0.6rem;
+  right: 0.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #6b7280;
+  box-shadow: 0 1px 4px rgb(8 63 49 / 0.2);
+}
+.push-prompt-close:hover {
+  color: #083f31;
+}
+.push-prompt-hint {
+  margin-top: 0.25rem;
+}
+
+/* One bottom slot, not two. The prompt outranks the install banner
+   because a permission that is never granted is permanent, while an
+   install banner can wait for the next page. */
+body.push-prompt-visible .app-install {
+  display: none;
+}
+body.push-prompt-visible {
+  padding-bottom: 5.5rem;
+}
+
+/* Header balance chip — a short green flash when the live value changes,
+   driven by initHeaderBalance() in app.js. */
+#header-balance.balance-flash {
+  animation: balance-flash 1.2s ease-out;
+}
+@keyframes balance-flash {
+  0%,
+  100% {
+    background-color: rgb(255 255 255 / 0.1);
+  }
+  30% {
+    background-color: rgb(34 197 94 / 0.45);
+  }
+}

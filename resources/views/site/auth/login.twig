@@ -1,0 +1,74 @@
+{% extends 'layouts/auth.twig' %}
+
+{% block description %}All Seba-এ লগইন করুন — সকল ডিজিটাল সেবার অভিজ্ঞতা নিন।{% endblock %}
+{% block robots %}index, follow{% endblock %}
+{% block title %}লগইন — All Seba{% endblock %}
+
+{% block auth_content %}
+<div class="rounded-2xl bg-white p-6 shadow-lg sm:p-8">
+    <div class="mb-6 text-center">
+        <h1 class="text-2xl font-extrabold text-neutral-900">লগইন করুন</h1>
+        <p class="mt-1.5 text-sm text-neutral-500">All Seba প্ল্যাটফর্মে প্রবেশ করুন</p>
+    </div>
+
+    {% if message %}
+        <div class="alert alert-danger" role="alert">
+            {{ icon('alert-circle', 'w-5 h-5 shrink-0') }}
+            <span>{{ message }}</span>
+        </div>
+    {% endif %}
+
+    {# — Traditional username/password login — #}
+    <form method="post" action="/login" class="space-y-4" novalidate x-data="{ showPw: false }">
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+
+        <div>
+            <label for="identifier" class="form-label">ইউজারনেম / মোবাইল নম্বর</label>
+            <input id="identifier" type="text" name="identifier" value="{{ old.identifier ?? '' }}"
+                   class="form-input" placeholder="01712345678" autocomplete="username" required>
+            {% if errors.identifier is defined %}<p class="form-error" role="alert">{{ errors.identifier }}</p>{% endif %}
+        </div>
+
+        <div>
+            <label for="password" class="form-label">পাসওয়ার্ড</label>
+            <div class="relative">
+                <input id="password" :type="showPw ? 'text' : 'password'" name="password" class="form-input pr-11"
+                       placeholder="••••••••" autocomplete="current-password" required>
+                <button type="button" @click="showPw = !showPw"
+                        class="tap-target absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-neutral-400 hover:text-neutral-600"
+                        aria-label="পাসওয়ার্ড দেখান/লুকান">
+                    {{ icon(showPw ? 'eye-off' : 'eye', 'w-5 h-5') }}
+                </button>
+            </div>
+            {% if errors.password is defined %}<p class="form-error" role="alert">{{ errors.password }}</p>{% endif %}
+        </div>
+
+        <div class="flex items-center justify-between">
+            <label class="tap-row text-sm text-neutral-600">
+                <input type="checkbox" name="remember" value="1" checked class="h-4 w-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500">
+                মনে রাখুন (৩০ দিন)
+            </label>
+            <a href="/forgot-password" class="tap-target text-sm font-medium text-primary-600 hover:underline">পাসওয়ার্ড রিসেট?</a>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">
+            {{ icon('log-in', 'w-4 h-4') }} লগইন করুন
+        </button>
+    </form>
+
+    <p class="mt-6 text-center text-sm text-neutral-500">
+        অ্যাকাউন্ট নেই?
+        <a href="/register" class="tap-target font-semibold text-primary-600 hover:underline">নিবন্ধন করুন</a>
+    </p>
+
+    {# — Social login via FirebaseUI — #}
+    <div id="firebaseui-auth-container"></div>
+
+</div>
+
+<div class="mt-5 text-center">
+    <a href="/" class="tap-target inline-flex items-center gap-1.5 text-sm font-medium text-white/80 transition hover:text-white">
+        {{ icon('arrow-left', 'w-4 h-4') }} হোমপেজে ফিরে যান
+    </a>
+</div>
+{% endblock %}
