@@ -73,10 +73,10 @@ jobs:
         run: chmod +x android-admin/gradlew
 
       - name: Run Android lint
-        run: cd android-admin && ./gradlew lintDebug --no-daemon
+        run: cd android-admin && ./gradlew lintDebug --no-daemon --stacktrace
 
       - name: Run unit tests
-        run: cd android-admin && ./gradlew testDebugUnitTest --no-daemon
+        run: cd android-admin && ./gradlew testDebugUnitTest --no-daemon --stacktrace
 
   build-debug:
     name: Build Debug APK
