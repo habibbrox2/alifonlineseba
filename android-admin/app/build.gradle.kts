@@ -144,11 +144,7 @@ android {
         }
     }
 
-    sourceSets {
-        named("test") {
-            java.exclude("**/screenshots/DesignSystemRoborazziTest.kt")
-        }
-    }
+    sourceSets["test"].java.exclude("**/screenshots/DesignSystemRoborazziTest.kt")
 
     testOptions {
         unitTests {
