@@ -29,11 +29,13 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class SessionTimeoutHandler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: AdminRepository,
-    private val onSessionExpired: () -> Unit,
-    private val onActivity: () -> Unit,
 ) {
     private val scope = CoroutineScope(Dispatchers.Default)
     private var timeoutJob: Job? = null
+
+    // Set by callers after injection; no Hilt binding can provide () -> Unit.
+    var onSessionExpired: () -> Unit = {}
+    var onActivity: () -> Unit = {}
 
     /** Start the session timeout timer. Safe to call from any thread. */
     fun start() {
