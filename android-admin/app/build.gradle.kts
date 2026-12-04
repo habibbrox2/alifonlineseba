@@ -146,7 +146,7 @@ android {
 
     sourceSets {
         named("test") {
-            kotlin.exclude("**/screenshots/DesignSystemRoborazziTest.kt")
+            java.exclude("**/screenshots/DesignSystemRoborazziTest.kt")
         }
     }
 
