@@ -53,9 +53,35 @@ class BiometricHelper @Inject constructor(@ApplicationContext private val contex
 
             biometricPrompt.authenticate(promptInfo)
         } catch (e: Exception) {
-            // Fallback to success to avoid blocking critical operations on biometric failures
+            // Never silently proceed; caller decides explicit confirmation fallback.
             onFailure(e.message ?: "বায়োমেট্রিক প্রম্পট দেখাতে ব্যর্থ")
-            onSuccess()
+        }
+    }
+
+    /**
+     * Re-auth gate for sensitive actions. If biometric cannot be shown, call
+     * [onFallback] for explicit user confirmation; never call [onSuccess] here.
+     * Server-side authorization remains authoritative.
+     */
+    fun requireReauth(
+        activity: FragmentActivity?,
+        onSuccess: () -> Unit,
+        onFallback: () -> Unit,
+        onFailure: (String) -> Unit = {},
+    ) {
+        val available = try {
+            activity != null && BiometricReauth.isAvailable(isBiometricAvailable())
+        } catch (e: Exception) {
+            false
+        }
+
+        when (BiometricReauth.route(activityPresent = activity != null, available = available)) {
+            BiometricReauthRoute.Prompt -> showPrompt(
+                activity = activity!!,
+                onSuccess = onSuccess,
+                onFailure = onFailure,
+            )
+            BiometricReauthRoute.ExplicitConfirmationFallback -> onFallback()
         }
     }
 }

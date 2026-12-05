@@ -209,13 +209,19 @@ fun AdminApp(
                     LogsScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Screen.Notifications.route) {
-                    NotificationsScreen(onBack = { navController.popBackStack() })
+                    NotificationsScreen(
+                        onBack = { navController.popBackStack() },
+                        onUnauthorized = { viewModel.logout() },
+                    )
                 }
                 composable(Screen.Staff.route) {
                     StaffScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Screen.Categories.route) {
-                    CategoriesScreen(onBack = { navController.popBackStack() })
+                    CategoriesScreen(
+                        onBack = { navController.popBackStack() },
+                        onUnauthorized = { viewModel.logout() },
+                    )
                 }
                 composable(Screen.Services.route) {
                     ServicesScreen(onBack = { navController.popBackStack() })
@@ -227,10 +233,16 @@ fun AdminApp(
                     ReferralsScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Screen.RoleHierarchy.route) {
-                    RoleHierarchyScreen(onBack = { navController.popBackStack() })
+                    RoleHierarchyScreen(
+                        onBack = { navController.popBackStack() },
+                        onUnauthorized = { viewModel.logout() },
+                    )
                 }
                 composable(Screen.PermissionsMatrix.route) {
-                    PermissionsMatrixScreen(onBack = { navController.popBackStack() })
+                    PermissionsMatrixScreen(
+                        onBack = { navController.popBackStack() },
+                        onUnauthorized = { viewModel.logout() },
+                    )
                 }
                 composable(Screen.Profile.route) {
                     ProfileScreen(onBack = { navController.popBackStack() })

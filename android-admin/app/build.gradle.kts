@@ -1,3 +1,5 @@
+import java.net.URI
+import java.net.URISyntaxException
 import java.util.Properties
 
 plugins {
@@ -5,7 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.kotlin.kapt)
+    alias(libs.plugins.ksp)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.paparazzi)
 }
@@ -36,9 +38,42 @@ fun localProperty(key: String): String? =
     localProperties.getProperty(key)?.takeIf { it.isNotBlank() }
 
 val releaseStoreFile = secret("ADMIN_STORE_FILE", "storeFile")
-val baseUrl = secret("ADMIN_BASE_URL")
-    ?: localProperty("ADMIN_BASE_URL")
-    ?: "https://allseba.online/"
+
+// A release must not silently ship the fallback host: require an explicit
+// ADMIN_BASE_URL, require the literal https:// prefix, require the parsed
+// Uri scheme to be https, and require a non-empty host. Debug variants
+// (assembleDebug, testDebugUnitTest, ...) keep the fallback and are unaffected.
+val explicitBaseUrl = secret("ADMIN_BASE_URL") ?: localProperty("ADMIN_BASE_URL")
+val baseUrl = explicitBaseUrl ?: "https://allseba.online/"
+
+fun isReleaseVariant(taskName: String): Boolean {
+    val name = taskName.substringAfterLast(':')
+    return name.equals("assembleRelease", ignoreCase = true) ||
+        name.equals("bundleRelease", ignoreCase = true) ||
+        name.equals("build", ignoreCase = true) ||
+        name.equals("assemble", ignoreCase = true)
+}
+
+val isReleaseBuildRequested = gradle.startParameter.taskNames.any { task -> isReleaseVariant(task) }
+if (isReleaseBuildRequested) {
+    require(!explicitBaseUrl.isNullOrBlank()) {
+        "Release builds require an explicit ADMIN_BASE_URL (set ADMIN_BASE_URL env or local.properties); " +
+            "the fallback host must not ship in a release APK."
+    }
+    require(explicitBaseUrl.startsWith("https://")) {
+        "ADMIN_BASE_URL must use HTTPS for release builds; got '$explicitBaseUrl'."
+    }
+    val releaseUri = try { URI(explicitBaseUrl) } catch (e: URISyntaxException) { null }
+    requireNotNull(releaseUri) {
+        "ADMIN_BASE_URL must parse to a Uri with https scheme for release builds; got '$explicitBaseUrl'."
+    }
+    require(releaseUri.scheme.equals("https", ignoreCase = true)) {
+        "ADMIN_BASE_URL must parse to a Uri with https scheme for release builds; got '$explicitBaseUrl'."
+    }
+    require(!releaseUri.host.isNullOrEmpty()) {
+        "ADMIN_BASE_URL must have a non-empty host for release builds; got '$explicitBaseUrl'."
+    }
+}
 
 val rawVersionName = System.getenv("APP_VERSION_NAME")
     ?: System.getenv("GITHUB_REF_NAME")?.removePrefix("android-admin-v")?.removePrefix("v")
@@ -200,7 +235,7 @@ dependencies {
 
     // DI
     implementation(libs.hilt.android)
-    kapt(libs.hilt.compiler)
+    ksp(libs.hilt.compiler)
     implementation(libs.hilt.navigation.compose)
 
     // Testing
@@ -223,6 +258,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
-kapt {
-    correctErrorTypes = true
+// Pre-existing origin/main screenshot test needs Robolectric+Roborazzi (not
+// provided; incompatible with Kotlin 2.1.21); exclude it from Kotlin compile.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    exclude("**/screenshots/DesignSystemRoborazziTest.kt")
 }

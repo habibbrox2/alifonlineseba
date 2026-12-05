@@ -10,7 +10,6 @@ import com.aliftools.admin.data.model.*
 import com.aliftools.admin.BuildConfig
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.json.JSONObject
 import retrofit2.Response
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,7 +38,7 @@ class AdminRepository @Inject constructor(
                 }
             } else {
                 val errorStr = res.errorBody()?.string()
-                val serverMsg = parseErrorMessage(errorStr)
+                val serverMsg = ApiErrorMapper.parse(errorStr).message
                 Result.failure(Exception(serverMsg ?: "Login failed"))
             }
         } catch (e: Exception) {
@@ -69,7 +68,7 @@ class AdminRepository @Inject constructor(
                 }
             } else {
                 val errorStr = res.errorBody()?.string()
-                val serverMsg = parseErrorMessage(errorStr)
+                val serverMsg = ApiErrorMapper.parse(errorStr).message
                 Result.failure(Exception(serverMsg ?: "লগইন ফেইল হয়েছে।"))
             }
         } catch (e: Exception) {
@@ -336,6 +335,14 @@ class AdminRepository @Inject constructor(
         return safeApiCall { adminApi.roleHierarchy() }
     }
 
+    suspend fun saveRoleRanks(ranks: Map<String, String>): Result<ActionResponse> {
+        return safeApiCall { adminApi.saveRoleRanks(ranks) }
+    }
+
+    suspend fun resetRoleRanks(): Result<ActionResponse> {
+        return safeApiCall { adminApi.resetRoleRanks() }
+    }
+
     // Permissions matrix
     suspend fun permissionsMatrix(): Result<Map<String, Any?>> {
         return safeApiCall { adminApi.permissionsMatrix() }
@@ -349,32 +356,32 @@ class AdminRepository @Inject constructor(
                 if (body?.success == true && body.data != null) {
                     Result.success(body.data)
                 } else {
-                    Result.failure(Exception(body?.message ?: "API error"))
+                    val msg = body?.message?.takeIf { it.isNotBlank() }
+                        ?: ApiErrorMapper.errorsToMessage(body?.errors)
+                        ?: "API error"
+                    Result.failure(HttpException(res.code(), msg, body?.errors.orEmpty()))
                 }
             } else {
                 val code = res.code()
                 val errorStr = res.errorBody()?.string()
-                val serverMsg = parseErrorMessage(errorStr)
-                val msg = serverMsg ?: "HTTP $code"
+                val parsed = ApiErrorMapper.parse(errorStr)
+                val msg = parsed.message
+                    ?: ApiErrorMapper.errorsToMessage(parsed.errors)
+                    ?: "HTTP $code"
                 if (code == 401) {
                     runBlocking { tokenStorage.clearTokens() }
                 }
-                Result.failure(HttpException(code, msg))
+                Result.failure(HttpException(code, msg, parsed.errors))
             }
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    private fun parseErrorMessage(errorBody: String?): String? {
-        if (errorBody.isNullOrBlank()) return null
-        return try {
-            val json = JSONObject(errorBody)
-            json.optString("message").takeIf { it.isNotBlank() }
-        } catch (_: Exception) {
-            null
-        }
-    }
 }
 
-class HttpException(val code: Int, message: String) : Exception(message)
+class HttpException(
+    val code: Int,
+    message: String,
+    val errors: Map<String, List<String>> = emptyMap(),
+) : Exception(message)

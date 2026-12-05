@@ -12,7 +12,7 @@ datastore = "1.1.4"
 biometric = "1.1.0"
 securityCrypto = "1.1.0-alpha06"
 firebaseMessaging = "24.1.0"
-hilt = "2.51.1"
+hilt = "2.58"
 navigation = "2.9.0"
 coil = "2.7.0"
 junit = "4.13.2"
@@ -83,7 +83,7 @@ paparazzi = { group = "app.cash.paparazzi", name = "paparazzi", version.ref = "p
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-kapt = { id = "org.jetbrains.kotlin.kapt", version.ref = "kotlin" }
-ksp = { id = "com.google.devtools.ksp", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version = "2.1.20-1.0.32" }
 hilt-android = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
