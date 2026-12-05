@@ -1,6 +1,5 @@
 package com.aliftools.admin.ui.screens.withdraws
 
-import androidx.biometric.BiometricManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,11 +27,14 @@ import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aliftools.admin.data.model.AdminWithdraw
 import com.aliftools.admin.ui.components.PagedListView
+import com.aliftools.admin.ui.components.design.ConfirmSheet
+import com.aliftools.admin.ui.components.design.ConfirmTone
 import com.aliftools.admin.ui.components.design.StatusPill
 import com.aliftools.admin.ui.format.Dates
 import com.aliftools.admin.ui.format.Money
 import com.aliftools.admin.ui.viewmodel.WithdrawsViewModel
 import com.aliftools.admin.util.BiometricHelper
+import com.aliftools.admin.util.BiometricReauth
 
 private val STATUS_CHIPS = listOf(
     "" to "সব",
@@ -55,6 +57,21 @@ fun WithdrawsScreen(
     val snack by viewModel.snack.collectAsState()
     val detail by viewModel.detail.collectAsState()
 
+    val context = LocalContext.current
+    val biometric = remember { BiometricHelper(context.applicationContext) }
+    var pendingBiometricFallback by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    // onSuccess runs only on biometric success or an explicit ConfirmSheet
+    // confirmation; onFailure only reports, never proceeds. Server authoritative.
+    fun doWithBiometric(onSuccess: () -> Unit) {
+        biometric.requireReauth(
+            activity = context as? FragmentActivity,
+            onSuccess = onSuccess,
+            onFallback = { pendingBiometricFallback = onSuccess },
+            onFailure = viewModel::showSnack,
+        )
+    }
+
     PagedListView(
         title = "উত্তোলন",
         state = state,
@@ -76,38 +93,29 @@ fun WithdrawsScreen(
     }
 
     detail?.let { row ->
-        val context2 = LocalContext.current
-        val biometric = remember { BiometricHelper(context2.applicationContext) }
         WithdrawDetailDialog(
             row = row,
             busy = busy,
             onDismiss = viewModel::closeDetail,
-            onApprove = {
-                var handled = false
-                try {
-                    val activity = context2 as? FragmentActivity
-                    if (activity != null) {
-                        try {
-                            if (biometric.isBiometricAvailable() == BiometricManager.BIOMETRIC_SUCCESS) {
-                                biometric.showPrompt(
-                                    activity,
-                                    onSuccess = { viewModel.approve(row) },
-                                    onFailure = { msg -> try { viewModel.showSnack(msg) } catch (e: Exception) { viewModel.approve(row) } }
-                                )
-                                handled = true
-                            }
-                        } catch (e: Exception) {
-                        }
-                    }
-                } catch (e: Exception) {
-                }
-                if (!handled) {
-                    viewModel.approve(row)
-                }
+            onApprove = { doWithBiometric { viewModel.approve(row) } },
+            onReject = { reason -> doWithBiometric { viewModel.reject(row, reason) } },
+            onClaim = { doWithBiometric { viewModel.claim(row) } },
+            onRelease = { doWithBiometric { viewModel.release(row) } },
+        )
+    }
+
+    pendingBiometricFallback?.let { onConfirm ->
+        ConfirmSheet(
+            title = BiometricReauth.BIOMETRIC_FALLBACK_TITLE,
+            confirmLabel = BiometricReauth.BIOMETRIC_FALLBACK_CONFIRM_LABEL,
+            message = BiometricReauth.BIOMETRIC_FALLBACK_MESSAGE,
+            tone = ConfirmTone.Warn,
+            busy = busy,
+            onConfirm = {
+                pendingBiometricFallback = null
+                onConfirm()
             },
-            onReject = { reason -> viewModel.reject(row, reason) },
-            onClaim = { viewModel.claim(row) },
-            onRelease = { viewModel.release(row) },
+            onDismiss = { pendingBiometricFallback = null },
         )
     }
 }

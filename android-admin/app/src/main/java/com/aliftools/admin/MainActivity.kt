@@ -14,10 +14,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.aliftools.admin.data.local.SessionTimeoutHandler
 import com.aliftools.admin.ui.AdminApp
 import com.aliftools.admin.ui.navigation.Screen
 import com.aliftools.admin.ui.theme.AlifAdminTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * Hosts the Compose shell. Session routing, tabs and logout live in
@@ -26,6 +28,9 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
+
+    /** Same singleton AdminApp wires; any user interaction resets the idle timer. */
+    @Inject lateinit var sessionTimeoutHandler: SessionTimeoutHandler
 
     /** Must be registered before the activity starts, hence a property. */
     private val notificationPermission =
@@ -46,6 +51,12 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    /** Reset the inactivity timer on any user interaction. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        sessionTimeoutHandler.reset()
     }
 
     /** Android 13+ needs the runtime grant or notify() is silently dropped. */

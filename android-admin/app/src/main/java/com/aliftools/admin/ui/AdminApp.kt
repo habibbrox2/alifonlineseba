@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,6 +79,19 @@ fun AdminApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val barVisible = currentRoute != null && currentRoute in tabRoutes
+
+    // Inactivity timeout: stop the timer, clear stored session, route to Login.
+    // start/reset/stop + onSessionExpired are wired here; user activity resets
+    // from MainActivity.onUserInteraction on the same singleton.
+    val sessionTimeoutHandler = viewModel.sessionTimeoutHandler
+    DisposableEffect(Unit) {
+        sessionTimeoutHandler.onSessionExpired = { viewModel.logout() }
+        sessionTimeoutHandler.start()
+        onDispose {
+            sessionTimeoutHandler.stop()
+            sessionTimeoutHandler.onSessionExpired = {}
+        }
+    }
 
     LaunchedEffect(loggedOut) {
         if (loggedOut) {

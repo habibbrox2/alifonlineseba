@@ -17,7 +17,6 @@ import okhttp3.Response
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import retrofit2.HttpException
 
 class AuthInterceptorTest {
 

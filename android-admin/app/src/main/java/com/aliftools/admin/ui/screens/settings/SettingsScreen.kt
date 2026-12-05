@@ -31,46 +31,42 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aliftools.admin.ui.components.AdminScaffold
+import com.aliftools.admin.ui.components.design.ConfirmSheet
+import com.aliftools.admin.ui.components.design.ConfirmTone
 import com.aliftools.admin.ui.viewmodel.SettingsViewModel
 import com.aliftools.admin.util.BiometricHelper
-import androidx.biometric.BiometricManager
+import com.aliftools.admin.util.BiometricReauth
 
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
+    biometricHelper: BiometricHelper? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val busy by viewModel.busy.collectAsState()
     val snack by viewModel.snack.collectAsState()
     var showConfirm by remember { mutableStateOf(false) }
+    var showBiometricFallback by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val biometric = remember { BiometricHelper(context.applicationContext) }
+    val defaultBiometric = remember { BiometricHelper(context.applicationContext) }
+    val biometric = biometricHelper ?: defaultBiometric
 
-    fun isSensitiveKey(key: String): Boolean {
-        val k = key.lowercase()
-        return listOf("secret", "key", "token", "password", "private", "merchant", "api_key", "apikey", "client_secret", "access_key").any { k.contains(it) }
-    }
-
+    // save() runs only on biometric success or an explicit ConfirmSheet
+    // confirmation; onFailure only reports, never proceeds. Server authoritative.
     fun requestSave() {
-        try {
-            val activity = context as? FragmentActivity
-            if (activity != null) {
-                try {
-                    if (biometric.isBiometricAvailable() == BiometricManager.BIOMETRIC_SUCCESS) {
-                        biometric.showPrompt(activity, onSuccess = { viewModel.save() }, onFailure = {})
-                        return
-                    }
-                } catch (e: Exception) {
-                }
-            }
-        } catch (e: Exception) {
-        }
-        viewModel.save()
+        biometric.requireReauth(
+            activity = context as? FragmentActivity,
+            onSuccess = viewModel::save,
+            onFallback = { showBiometricFallback = true },
+            onFailure = viewModel::showSnack,
+        )
     }
 
     AdminScaffold(
@@ -142,13 +138,16 @@ fun SettingsScreen(
                         )
                     }
                     state.values.toSortedMap().forEach { (key, value) ->
+                        val sensitive = isSensitiveKey(key)
                         OutlinedTextField(
                             value = value,
-                            onValueChange = { viewModel.onValueChange(key, it) },
+                            onValueChange = { if (!sensitive) viewModel.onValueChange(key, it) },
                             label = { Text(prettyKey(key)) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             enabled = !busy,
+                            readOnly = sensitive,
+                            visualTransformation = if (sensitive) PasswordVisualTransformation() else VisualTransformation.None,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         )
                     }
@@ -191,8 +190,33 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (showBiometricFallback) {
+        ConfirmSheet(
+            title = BiometricReauth.BIOMETRIC_FALLBACK_TITLE,
+            confirmLabel = BiometricReauth.BIOMETRIC_FALLBACK_CONFIRM_LABEL,
+            message = BiometricReauth.BIOMETRIC_FALLBACK_MESSAGE,
+            tone = ConfirmTone.Warn,
+            busy = busy,
+            onConfirm = {
+                showBiometricFallback = false
+                viewModel.save()
+            },
+            onDismiss = { showBiometricFallback = false },
+        )
+    }
 }
 
 /** `topup_min_amount` -> `Topup min amount`, so the raw key stays readable. */
 private fun prettyKey(key: String): String =
     key.replace('_', ' ').replaceFirstChar { it.uppercaseChar() }
+
+/** Secret-looking keys are masked read-only; the raw value is never rendered. */
+internal fun isSensitiveKey(key: String): Boolean {
+    val k = key.lowercase()
+    return SENSITIVE_KEY_MARKERS.any { k.contains(it) }
+}
+
+private val SENSITIVE_KEY_MARKERS = listOf(
+    "secret", "key", "token", "password", "private", "merchant", "api_key", "apikey", "client_secret", "access_key",
+)

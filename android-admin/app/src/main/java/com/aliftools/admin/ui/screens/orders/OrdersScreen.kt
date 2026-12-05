@@ -1,6 +1,5 @@
 package com.aliftools.admin.ui.screens.orders
 
-import androidx.biometric.BiometricManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +51,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.aliftools.admin.data.model.AdminOrder
 import com.aliftools.admin.data.model.OrderDetailEnvelope
 import com.aliftools.admin.ui.components.PagedListView
+import com.aliftools.admin.ui.components.design.ConfirmSheet
+import com.aliftools.admin.ui.components.design.ConfirmTone
 import com.aliftools.admin.ui.components.design.StatusPill
 import com.aliftools.admin.ui.format.Money
 import com.aliftools.admin.ui.theme.AlifTheme
@@ -60,6 +61,7 @@ import com.aliftools.admin.ui.theme.Brand600
 import com.aliftools.admin.ui.theme.Brand700
 import com.aliftools.admin.ui.viewmodel.OrdersViewModel
 import com.aliftools.admin.util.BiometricHelper
+import com.aliftools.admin.util.BiometricReauth
 
 private val SCOPES = listOf("" to "সব অর্ডার", "mine" to "আমার", "taken" to "মুক্ত")
 
@@ -87,28 +89,17 @@ fun OrdersScreen(
 
     val context = LocalContext.current
     val biometric = remember { BiometricHelper(context.applicationContext) }
+    var pendingBiometricFallback by remember { mutableStateOf<(() -> Unit)?>(null) }
 
+    // onSuccess runs only on biometric success or an explicit ConfirmSheet
+    // confirmation; onFailure only reports, never proceeds. Server authoritative.
     fun doWithBiometric(onSuccess: () -> Unit) {
-        try {
-            val activity = context as? FragmentActivity
-            if (activity != null) {
-                try {
-                    if (biometric.isBiometricAvailable() == BiometricManager.BIOMETRIC_SUCCESS) {
-                        biometric.showPrompt(
-                            activity,
-                            onSuccess = onSuccess,
-                            onFailure = { msg -> try { viewModel.showSnack(msg) } catch (e: Exception) { onSuccess() } },
-                        )
-                        return
-                    }
-                } catch (e: Exception) {
-                    // Fall through to proceed without biometric
-                }
-            }
-        } catch (e: Exception) {
-            // Fall through
-        }
-        onSuccess()
+        biometric.requireReauth(
+            activity = context as? FragmentActivity,
+            onSuccess = onSuccess,
+            onFallback = { pendingBiometricFallback = onSuccess },
+            onFailure = viewModel::showSnack,
+        )
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -185,8 +176,25 @@ fun OrdersScreen(
                     }
                 },
                 onSetStatus = { status, note ->
-                    viewModel.setStatus(envelope.order.id, status, note)
+                    doWithBiometric {
+                        viewModel.setStatus(envelope.order.id, status, note)
+                    }
                 },
+            )
+        }
+
+        pendingBiometricFallback?.let { onConfirm ->
+            ConfirmSheet(
+                title = BiometricReauth.BIOMETRIC_FALLBACK_TITLE,
+                confirmLabel = BiometricReauth.BIOMETRIC_FALLBACK_CONFIRM_LABEL,
+                message = BiometricReauth.BIOMETRIC_FALLBACK_MESSAGE,
+                tone = ConfirmTone.Warn,
+                busy = busy,
+                onConfirm = {
+                    pendingBiometricFallback = null
+                    onConfirm()
+                },
+                onDismiss = { pendingBiometricFallback = null },
             )
         }
     }

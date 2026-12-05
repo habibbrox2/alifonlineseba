@@ -1,6 +1,7 @@
 package com.aliftools.admin.ui.model
 
 import com.aliftools.admin.data.repository.HttpException
+import retrofit2.HttpException as RetrofitHttpException
 import java.io.IOException
 
 /**
@@ -38,6 +39,14 @@ sealed interface ScreenState {
             if (error == null) return Error(fallbackMessage)
             if (error is HttpException) {
                 return when (error.code) {
+                    HTTP_UNAUTHORIZED -> Unauthorized
+                    HTTP_FORBIDDEN -> Forbidden
+                    else -> Error(error.message?.takeIf { it.isNotBlank() } ?: fallbackMessage)
+                }
+            }
+            // Retrofit's own HttpException (raw service errors) maps the same way.
+            if (error is RetrofitHttpException) {
+                return when (error.code()) {
                     HTTP_UNAUTHORIZED -> Unauthorized
                     HTTP_FORBIDDEN -> Forbidden
                     else -> Error(error.message?.takeIf { it.isNotBlank() } ?: fallbackMessage)

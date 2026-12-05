@@ -2,6 +2,7 @@ package com.aliftools.admin.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.aliftools.admin.data.local.SessionTimeoutHandler
 import com.aliftools.admin.data.repository.AdminRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,7 @@ import javax.inject.Inject
 @HiltViewModel
 class AdminShellViewModel @Inject constructor(
     private val repository: AdminRepository,
+    val sessionTimeoutHandler: SessionTimeoutHandler,
 ) : ViewModel() {
 
     /** Null while the token store has not answered yet; true/false once known. */
