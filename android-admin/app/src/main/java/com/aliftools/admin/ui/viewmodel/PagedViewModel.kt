@@ -2,6 +2,7 @@ package com.aliftools.admin.ui.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.aliftools.admin.data.model.PagedResponse
+import com.aliftools.admin.ui.model.ScreenState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +17,7 @@ data class ListUiState<T>(
     val initialLoading: Boolean = true,
     val refreshing: Boolean = false,
     val error: String? = null,
+    val screenState: ScreenState? = null,
     val rows: List<T> = emptyList(),
     val page: Int = 1,
     val total: Int = 0,
@@ -75,6 +77,7 @@ abstract class PagedViewModel<T : Any> : ActionViewModel() {
                     initialLoading = it.rows.isEmpty(),
                     refreshing = it.rows.isNotEmpty(),
                     error = null,
+                    screenState = if (it.rows.isEmpty()) ScreenState.Loading else null,
                 )
             }
             fetch(page, _state.value.query, _state.value.filter)
@@ -86,6 +89,7 @@ abstract class PagedViewModel<T : Any> : ActionViewModel() {
                             initialLoading = false,
                             refreshing = false,
                             error = null,
+                            screenState = null,
                             rows = merged,
                             page = paged.page.coerceAtLeast(1),
                             total = paged.total,
@@ -94,11 +98,19 @@ abstract class PagedViewModel<T : Any> : ActionViewModel() {
                     }
                 }
                 .onFailure { error ->
-                    _state.update {
-                        it.copy(
+                    _state.update { current ->
+                        val failure = ScreenState.ofThrowable(error)
+                        current.copy(
                             initialLoading = false,
                             refreshing = false,
                             error = error.message ?: "লোড ব্যর্থ হয়েছে",
+                            // Keep existing rows on refresh failure; only surface full-screen error when empty.
+                            screenState = when {
+                                failure is ScreenState.Unauthorized -> failure
+                                failure is ScreenState.Forbidden -> failure
+                                current.rows.isEmpty() -> failure
+                                else -> null
+                            },
                         )
                     }
                 }

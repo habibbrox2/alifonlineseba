@@ -13,11 +13,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,19 +26,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aliftools.admin.ui.components.AdminScaffold
 import com.aliftools.admin.ui.components.design.ConfirmSheet
 import com.aliftools.admin.ui.components.design.ConfirmTone
-import com.aliftools.admin.ui.components.design.ErrorState
+import com.aliftools.admin.ui.components.design.ScreenStateView
 import com.aliftools.admin.ui.components.design.SectionHeader
+import com.aliftools.admin.ui.model.ScreenState
+import com.aliftools.admin.ui.theme.AlifAdminTheme
 import com.aliftools.admin.ui.viewmodel.RoleHierarchyUiState
 import com.aliftools.admin.ui.viewmodel.RoleHierarchyViewModel
+import com.aliftools.admin.util.BiometricHelper
+import com.aliftools.admin.util.BiometricReauth
 
 private val ROLE_LABELS = mapOf(
     "superadmin" to "সুপারএডমিন",
@@ -51,6 +59,7 @@ private val ROLE_LABELS = mapOf(
 fun RoleHierarchyScreen(
     onBack: () -> Unit,
     viewModel: RoleHierarchyViewModel = hiltViewModel(),
+    onUnauthorized: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val busy by viewModel.busy.collectAsState()
@@ -62,31 +71,43 @@ fun RoleHierarchyScreen(
         snack = snack,
         onSnackShown = viewModel::clearSnack,
     ) { padding ->
+        val modifier = Modifier.fillMaxSize().padding(padding)
         when (val s = state) {
-            is RoleHierarchyUiState.Loading -> {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) { CircularProgressIndicator() }
-            }
+            is RoleHierarchyUiState.Loading -> ScreenStateView(ScreenState.Loading, modifier = modifier)
 
-            is RoleHierarchyUiState.Error -> {
-                Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    ErrorState(message = s.message, onRetry = viewModel::load)
-                }
-            }
+            is RoleHierarchyUiState.Error -> ScreenStateView(
+                state = ScreenState.Error(s.message),
+                modifier = modifier,
+                onRetry = viewModel::load,
+            )
 
-            is RoleHierarchyUiState.Success -> {
-                RoleHierarchyContent(
-                    ranks = s.data.ranks,
-                    defaultRanks = s.data.defaultRanks,
-                    busy = busy,
-                    onSave = viewModel::saveRanks,
-                    onReset = viewModel::resetRanks,
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                )
-            }
+            is RoleHierarchyUiState.Offline -> ScreenStateView(
+                state = ScreenState.Offline,
+                modifier = modifier,
+                onRetry = viewModel::load,
+            )
+
+            is RoleHierarchyUiState.Forbidden -> ScreenStateView(
+                state = ScreenState.Forbidden,
+                modifier = modifier,
+            )
+
+            is RoleHierarchyUiState.Unauthorized -> ScreenStateView(
+                state = ScreenState.Unauthorized,
+                modifier = modifier,
+                onLogin = onUnauthorized,
+            )
+
+            is RoleHierarchyUiState.Success -> RoleHierarchyContent(
+                ranks = s.data.ranks,
+                defaultRanks = s.data.defaultRanks,
+                busy = busy,
+                onSave = viewModel::saveRanks,
+                onReset = viewModel::resetRanks,
+                onRetry = viewModel::load,
+                onSnack = viewModel::showSnack,
+                modifier = modifier,
+            )
         }
     }
 }
@@ -98,12 +119,28 @@ private fun RoleHierarchyContent(
     busy: Boolean,
     onSave: (Map<String, Int>) -> Unit,
     onReset: () -> Unit,
+    onRetry: () -> Unit = {},
+    onSnack: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val roleOrder = roleOrderOf(defaultRanks, ranks)
     var values by remember(ranks) { mutableStateOf(ranks.mapValues { it.value.toString() }) }
     var confirmReset by remember { mutableStateOf(false) }
     var confirmSave by remember { mutableStateOf(false) }
+    var pendingBiometricFallback by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    val context = LocalContext.current
+    val biometric = remember { BiometricHelper(context.applicationContext) }
+    val activity = context as? FragmentActivity
+
+    fun reauthenticate(onSuccess: () -> Unit) {
+        biometric.requireReauth(
+            activity = activity,
+            onSuccess = onSuccess,
+            onFallback = { pendingBiometricFallback = onSuccess },
+            onFailure = onSnack,
+        )
+    }
 
     val parsed = remember(values) {
         values.mapNotNull { (role, raw) -> raw.toIntOrNull()?.let { role to it } }.toMap()
@@ -112,6 +149,19 @@ private fun RoleHierarchyContent(
         val v = values[role]?.toIntOrNull()
         v != null && v in RANK_MIN..RANK_MAX
     } && parsed.size == roleOrder.size
+
+    if (roleOrder.isEmpty()) {
+        ScreenStateView(
+            state = ScreenState.Empty(
+                message = "কোনো ভূমিকা পাওয়া যায়নি",
+                actionLabel = ScreenState.RETRY_LABEL,
+            ),
+            modifier = modifier,
+            onRetry = onRetry,
+            onEmptyAction = onRetry,
+        )
+        return
+    }
 
     LazyColumn(
         modifier = modifier,
@@ -148,6 +198,7 @@ private fun RoleHierarchyContent(
                     ) {
                         Text(
                             text = label,
+                            modifier = Modifier.weight(1f).semantics { heading() },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -172,6 +223,7 @@ private fun RoleHierarchyContent(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
                             .semantics { contentDescription = "$label পদক্ষেপ" },
                     )
                 }
@@ -181,22 +233,28 @@ private fun RoleHierarchyContent(
             Button(
                 onClick = { if (valid) confirmSave = true },
                 enabled = !busy && valid,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize(),
             ) { Text("সংরক্ষণ করুন") }
         }
-        item { OutlinedButton(onClick = { if (!busy) confirmReset = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("ডিফল্টে ফিরান") } }
+        item {
+            OutlinedButton(
+                onClick = { if (!busy) confirmReset = true },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize(),
+            ) { Text("ডিফল্টে ফিরান") }
+        }
     }
 
     if (confirmSave) {
         ConfirmSheet(
             title = "পদক্ষেপ সংরক্ষণ করবেন?",
             confirmLabel = "সংরক্ষণ",
-            message = "নতুন পদক্ষেপ কার্যকর হবে এবং পরিচালনার ক্ষমতা বদলাতে পারে।",
+            message = "নতুন পদক্ষেপ কার্যকর হবে এবং পরিচালনার ক্ষমতা বদলাতে পারে। বায়োমেট্রিক দিয়ে আবার নিশ্চিত করুন। সার্ভার চূড়ান্ত অনুমোদন করবে।",
             tone = ConfirmTone.Warn,
             busy = busy,
             onConfirm = {
                 confirmSave = false
-                if (valid) onSave(parsed)
+                if (valid) reauthenticate { onSave(parsed) }
             },
             onDismiss = { confirmSave = false },
         )
@@ -206,14 +264,29 @@ private fun RoleHierarchyContent(
         ConfirmSheet(
             title = "ডিফল্টে ফিরাবেন?",
             confirmLabel = "ডিফল্টে ফিরান",
-            message = "সব ভূমিকার পদক্ষেপ সার্ভারের ডিফল্টে ফিরে যাবে।",
+            message = "সব ভূমিকার পদক্ষেপ সার্ভারের ডিফল্টে ফিরে যাবে। বায়োমেট্রিক দিয়ে আবার নিশ্চিত করুন। সার্ভার চূড়ান্ত অনুমোদন করবে।",
             tone = ConfirmTone.Danger,
             busy = busy,
             onConfirm = {
                 confirmReset = false
-                onReset()
+                reauthenticate(onReset)
             },
             onDismiss = { confirmReset = false },
+        )
+    }
+
+    pendingBiometricFallback?.let { onConfirm ->
+        ConfirmSheet(
+            title = BiometricReauth.BIOMETRIC_FALLBACK_TITLE,
+            confirmLabel = BiometricReauth.BIOMETRIC_FALLBACK_CONFIRM_LABEL,
+            message = BiometricReauth.BIOMETRIC_FALLBACK_MESSAGE,
+            tone = ConfirmTone.Warn,
+            busy = busy,
+            onConfirm = {
+                pendingBiometricFallback = null
+                onConfirm()
+            },
+            onDismiss = { pendingBiometricFallback = null },
         )
     }
 }
@@ -225,3 +298,17 @@ private fun roleOrderOf(defaults: Map<String, Int>, ranks: Map<String, Int>): Li
 
 private const val RANK_MIN = 0
 private const val RANK_MAX = 1000
+
+@Preview(name = "RoleHierarchy", showBackground = true, fontScale = 2.0f)
+@Composable
+private fun RoleHierarchyContentPreview() {
+    AlifAdminTheme {
+        RoleHierarchyContent(
+            ranks = mapOf("superadmin" to 1000, "admin" to 500, "staff" to 250, "user" to 0),
+            defaultRanks = mapOf("superadmin" to 1000, "admin" to 500, "staff" to 250, "user" to 0),
+            busy = false,
+            onSave = {},
+            onReset = {},
+        )
+    }
+}

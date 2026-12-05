@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,15 +27,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aliftools.admin.data.model.PermissionsMatrixData
 import com.aliftools.admin.ui.components.AdminScaffold
-import com.aliftools.admin.ui.components.design.ErrorState
+import com.aliftools.admin.ui.components.design.ScreenStateView
+import com.aliftools.admin.ui.components.design.SectionHeader
+import com.aliftools.admin.ui.model.ScreenState
+import com.aliftools.admin.ui.theme.AlifAdminTheme
 import com.aliftools.admin.ui.viewmodel.PermissionsMatrixUiState
 import com.aliftools.admin.ui.viewmodel.PermissionsMatrixViewModel
 
@@ -51,6 +55,7 @@ private val ROLE_LABELS = mapOf(
 fun PermissionsMatrixScreen(
     onBack: () -> Unit,
     viewModel: PermissionsMatrixViewModel = hiltViewModel(),
+    onUnauthorized: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsState()
     val snack by viewModel.snack.collectAsState()
@@ -61,41 +66,70 @@ fun PermissionsMatrixScreen(
         snack = snack,
         onSnackShown = viewModel::clearSnack,
     ) { padding ->
+        val modifier = Modifier.fillMaxSize().padding(padding)
         when (val s = state) {
-            is PermissionsMatrixUiState.Loading -> {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) { CircularProgressIndicator() }
-            }
+            is PermissionsMatrixUiState.Loading -> ScreenStateView(ScreenState.Loading, modifier = modifier)
 
-            is PermissionsMatrixUiState.Error -> {
-                Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    ErrorState(message = s.message, onRetry = viewModel::load)
-                }
-            }
+            is PermissionsMatrixUiState.Error -> ScreenStateView(
+                state = ScreenState.Error(s.message),
+                modifier = modifier,
+                onRetry = viewModel::load,
+            )
 
-            is PermissionsMatrixUiState.Success -> {
-                PermissionsMatrixContent(
-                    data = s.data,
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                )
-            }
+            is PermissionsMatrixUiState.Offline -> ScreenStateView(
+                state = ScreenState.Offline,
+                modifier = modifier,
+                onRetry = viewModel::load,
+            )
+
+            is PermissionsMatrixUiState.Forbidden -> ScreenStateView(
+                state = ScreenState.Forbidden,
+                modifier = modifier,
+            )
+
+            is PermissionsMatrixUiState.Unauthorized -> ScreenStateView(
+                state = ScreenState.Unauthorized,
+                modifier = modifier,
+                onLogin = onUnauthorized,
+            )
+
+            is PermissionsMatrixUiState.Success -> PermissionsMatrixContent(
+                data = s.data,
+                modifier = modifier,
+                onRetry = viewModel::load,
+            )
         }
     }
 }
 
 @Composable
-private fun PermissionsMatrixContent(data: PermissionsMatrixData, modifier: Modifier = Modifier) {
+private fun PermissionsMatrixContent(
+    data: PermissionsMatrixData,
+    modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {},
+) {
     val categories = data.categories.entries.sortedBy { it.key }
     val roles = data.matrix.keys.sortedByDescending { data.ranks[it] ?: 0 }
+
+    if (roles.isEmpty()) {
+        ScreenStateView(
+            state = ScreenState.Empty(
+                message = "কোনো পারমিশন পাওয়া যায়নি",
+                actionLabel = ScreenState.RETRY_LABEL,
+            ),
+            modifier = modifier,
+            onRetry = onRetry,
+            onEmptyAction = onRetry,
+        )
+        return
+    }
 
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        item { SectionHeader(title = "পারমিশন ম্যাট্রিক্স") }
         items(roles, key = { it }) { role ->
             RolePermissionsCard(
                 roleLabel = ROLE_LABELS[role] ?: role,
@@ -126,6 +160,7 @@ private fun RolePermissionsCard(
             ) {
                 Text(
                     text = roleLabel,
+                    modifier = Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -200,7 +235,6 @@ private fun PermissionCell(label: String, granted: Boolean) {
                 style = MaterialTheme.typography.labelSmall,
                 color = ink,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -213,3 +247,19 @@ private fun PermissionCell(label: String, granted: Boolean) {
 }
 
 private fun actionLabel(action: String): String = action.replace('_', ' ')
+
+@Preview(name = "PermissionsMatrix", showBackground = true, fontScale = 2.0f)
+@Composable
+private fun PermissionsMatrixContentPreview() {
+    AlifAdminTheme {
+        PermissionsMatrixContent(
+            data = PermissionsMatrixData(
+                matrix = mapOf(
+                    "admin" to mapOf("users" to mapOf("create" to true, "delete" to false)),
+                ),
+                ranks = mapOf("admin" to 500),
+                categories = mapOf("users" to "ইউজার"),
+            ),
+        )
+    }
+}

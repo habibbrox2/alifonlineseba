@@ -3,6 +3,7 @@ package com.aliftools.admin.ui.viewmodel
 import androidx.lifecycle.viewModelScope
 import com.aliftools.admin.data.model.PermissionsMatrixData
 import com.aliftools.admin.data.repository.AdminRepository
+import com.aliftools.admin.ui.model.ScreenState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,9 @@ sealed interface PermissionsMatrixUiState {
     data object Loading : PermissionsMatrixUiState
     data class Success(val data: PermissionsMatrixData) : PermissionsMatrixUiState
     data class Error(val message: String) : PermissionsMatrixUiState
+    data object Offline : PermissionsMatrixUiState
+    data object Forbidden : PermissionsMatrixUiState
+    data object Unauthorized : PermissionsMatrixUiState
 }
 
 @HiltViewModel
@@ -30,7 +34,10 @@ class PermissionsMatrixViewModel @Inject constructor(
 
     fun load() {
         viewModelScope.launch {
-            _state.value = PermissionsMatrixUiState.Loading
+            val previous = _state.value as? PermissionsMatrixUiState.Success
+            if (_state.value !is PermissionsMatrixUiState.Success) {
+                _state.value = PermissionsMatrixUiState.Loading
+            }
             repo.permissionsMatrix()
                 .onSuccess { raw ->
                     _state.value = PermissionsMatrixUiState.Success(
@@ -42,7 +49,24 @@ class PermissionsMatrixViewModel @Inject constructor(
                     )
                 }
                 .onFailure { err ->
-                    _state.value = PermissionsMatrixUiState.Error(err.message ?: "লোড ব্যর্থ হয়েছে")
+                    val message = err.message ?: LOAD_FAILED
+                    when (ScreenState.ofThrowable(err, fallbackMessage = LOAD_FAILED)) {
+                        is ScreenState.Unauthorized -> _state.value = PermissionsMatrixUiState.Unauthorized
+                        is ScreenState.Forbidden -> _state.value = PermissionsMatrixUiState.Forbidden
+                        is ScreenState.Offline -> if (previous != null) {
+                            _state.value = previous
+                            showSnack(message)
+                        } else {
+                            _state.value = PermissionsMatrixUiState.Offline
+                        }
+                        is ScreenState.Error -> if (previous != null) {
+                            _state.value = previous
+                            showSnack(message)
+                        } else {
+                            _state.value = PermissionsMatrixUiState.Error(message)
+                        }
+                        else -> Unit
+                    }
                 }
         }
     }
@@ -92,5 +116,9 @@ class PermissionsMatrixViewModel @Inject constructor(
             val v = value as? String ?: return@mapNotNull null
             k to v
         }.toMap()
+    }
+
+    companion object {
+        private const val LOAD_FAILED = "লোড ব্যর্থ হয়েছে"
     }
 }

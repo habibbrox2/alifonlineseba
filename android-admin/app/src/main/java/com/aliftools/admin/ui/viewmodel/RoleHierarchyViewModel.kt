@@ -1,9 +1,9 @@
 package com.aliftools.admin.ui.viewmodel
 
 import androidx.lifecycle.viewModelScope
-import com.aliftools.admin.data.api.ActionResponse
 import com.aliftools.admin.data.model.RoleHierarchyData
 import com.aliftools.admin.data.repository.AdminRepository
+import com.aliftools.admin.ui.model.ScreenState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +15,9 @@ sealed interface RoleHierarchyUiState {
     data object Loading : RoleHierarchyUiState
     data class Success(val data: RoleHierarchyData) : RoleHierarchyUiState
     data class Error(val message: String) : RoleHierarchyUiState
+    data object Offline : RoleHierarchyUiState
+    data object Forbidden : RoleHierarchyUiState
+    data object Unauthorized : RoleHierarchyUiState
 }
 
 @HiltViewModel
@@ -31,7 +34,10 @@ class RoleHierarchyViewModel @Inject constructor(
 
     fun load() {
         viewModelScope.launch {
-            _state.value = RoleHierarchyUiState.Loading
+            val previous = _state.value as? RoleHierarchyUiState.Success
+            if (_state.value !is RoleHierarchyUiState.Success) {
+                _state.value = RoleHierarchyUiState.Loading
+            }
             repo.roleHierarchy()
                 .onSuccess { raw ->
                     _state.value = RoleHierarchyUiState.Success(
@@ -42,7 +48,24 @@ class RoleHierarchyViewModel @Inject constructor(
                     )
                 }
                 .onFailure { err ->
-                    _state.value = RoleHierarchyUiState.Error(err.message ?: LOAD_FAILED)
+                    val message = err.message ?: LOAD_FAILED
+                    when (ScreenState.ofThrowable(err, fallbackMessage = LOAD_FAILED)) {
+                        is ScreenState.Unauthorized -> _state.value = RoleHierarchyUiState.Unauthorized
+                        is ScreenState.Forbidden -> _state.value = RoleHierarchyUiState.Forbidden
+                        is ScreenState.Offline -> if (previous != null) {
+                            _state.value = previous
+                            showSnack(message)
+                        } else {
+                            _state.value = RoleHierarchyUiState.Offline
+                        }
+                        is ScreenState.Error -> if (previous != null) {
+                            _state.value = previous
+                            showSnack(message)
+                        } else {
+                            _state.value = RoleHierarchyUiState.Error(message)
+                        }
+                        else -> Unit
+                    }
                 }
         }
     }

@@ -1,7 +1,6 @@
 package com.aliftools.admin.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,6 +26,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
@@ -34,15 +34,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.aliftools.admin.ui.components.design.ScreenStateView
+import com.aliftools.admin.ui.model.ScreenState
 import com.aliftools.admin.ui.viewmodel.ListUiState
 
 /**
  * The one list layout every paged admin screen uses: search field, filter
- * chips, refresh in the bar, and the four states a list can be in — first
- * load, empty, failed, and rows with a load-more button.
- *
- * Screens differ only in their row content, their filter set and what a row
- * taps into, all supplied by the caller.
+ * chips, refresh in the bar, and uniform states — loading skeleton, empty,
+ * error with retry, offline, forbidden, unauthorized, rows with a load-more
+ * button. Rows on screen are not blanked on refresh failure.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +67,7 @@ fun <T : Any> PagedListView(
     actions: @Composable RowScope.() -> Unit = {},
     itemKey: ((T) -> Any)? = null,
     emptyText: String = "কোনো ডেটা পাওয়া যায়নি",
+    onUnauthorized: () -> Unit = {},
     itemContent: @Composable (T) -> Unit,
 ) {
     val pullToRefreshState = rememberPullToRefreshState()
@@ -78,7 +79,11 @@ fun <T : Any> PagedListView(
         showBack = showBack,
         actions = {
             actions()
-            IconButton(onClick = onRefresh, enabled = !state.initialLoading) {
+            IconButton(
+                onClick = onRefresh,
+                enabled = !state.initialLoading,
+                modifier = Modifier.minimumInteractiveComponentSize(),
+            ) {
                 Icon(Icons.Default.Refresh, contentDescription = "রিফ্রেশ করুন")
             }
         },
@@ -92,11 +97,11 @@ fun <T : Any> PagedListView(
                 OutlinedTextField(
                     value = state.query,
                     onValueChange = onQueryChange,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).minimumInteractiveComponentSize(),
                     placeholder = { Text("খুঁজুন…") },
                     singleLine = true,
                     trailingIcon = {
-                        IconButton(onClick = onSearch) {
+                        IconButton(onClick = onSearch, modifier = Modifier.minimumInteractiveComponentSize()) {
                             Icon(Icons.Default.Search, contentDescription = "খুঁজুন")
                         }
                     },
@@ -115,14 +120,14 @@ fun <T : Any> PagedListView(
                             selected = state.filter == value,
                             onClick = { onFilterChange(value) },
                             label = { Text(label) },
+                            modifier = Modifier.minimumInteractiveComponentSize(),
                         )
                     }
                 }
             }
 
             if (state.error != null && state.rows.isNotEmpty()) {
-                // The rows on screen are stale but usable; say so inline
-                // instead of blanking the screen over a failed refresh.
+                // The rows on screen are stale but usable; say so inline instead of blanking the screen over a failed refresh.
                 Text(
                     text = state.error,
                     color = MaterialTheme.colorScheme.error,
@@ -131,85 +136,71 @@ fun <T : Any> PagedListView(
                 )
             }
 
-            when {
-                state.initialLoading -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
+            val fullScreenState = when {
+                state.screenState is ScreenState.Unauthorized -> state.screenState
+                state.screenState is ScreenState.Forbidden -> state.screenState
+                state.initialLoading -> ScreenState.Loading
+                state.screenState != null && state.rows.isEmpty() -> state.screenState
+                state.error != null && state.rows.isEmpty() && state.screenState == null ->
+                    ScreenState.Error(state.error)
+                state.rows.isEmpty() && !state.initialLoading && state.screenState == null && state.error == null ->
+                    ScreenState.Empty(message = emptyText, actionLabel = ScreenState.RETRY_LABEL)
+                else -> null
+            }
 
-                state.error != null && state.rows.isEmpty() -> {
-                    Column(
+            if (fullScreenState != null) {
+                ScreenStateView(
+                    state = fullScreenState,
+                    modifier = Modifier.fillMaxSize(),
+                    onRetry = onRetry,
+                    onLogin = onUnauthorized,
+                    onEmptyAction = onRefresh,
+                    emptyActionLabel = if (fullScreenState is ScreenState.Empty) fullScreenState.actionLabel else null,
+                )
+            } else {
+                PullToRefreshBox(
+                    isRefreshing = state.refreshing && !state.initialLoading,
+                    onRefresh = onRefresh,
+                    state = pullToRefreshState,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = state.error,
-                            color = MaterialTheme.colorScheme.error,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 32.dp),
-                        )
-                        Button(onClick = onRetry, modifier = Modifier.padding(top = 12.dp)) {
-                            Text("পুনরায় চেষ্টা করুন")
+                        itemsIndexed(
+                            items = state.rows,
+                            key = if (itemKey != null) { index, item -> "${itemKey(item)}_$index" } else null,
+                        ) { _, row ->
+                            itemContent(row)
                         }
-                    }
-                }
-
-                state.rows.isEmpty() -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = emptyText,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                else -> {
-                    PullToRefreshBox(
-                        isRefreshing = state.refreshing && !state.initialLoading,
-                        onRefresh = onRefresh,
-                        state = pullToRefreshState,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            itemsIndexed(
-                                items = state.rows,
-                                key = if (itemKey != null) { index, item -> "${itemKey(item)}_$index" } else null,
-                            ) { _, row ->
-                                itemContent(row)
-                            }
-                            if (state.hasMore) {
-                                item(key = "load-more") {
-                                    Button(
-                                        onClick = onLoadMore,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        enabled = !state.refreshing,
-                                    ) {
-                                        if (state.refreshing) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(16.dp),
-                                                strokeWidth = 2.dp,
-                                            )
-                                        } else {
-                                            Text("আরও লোড করুন")
-                                        }
+                        if (state.hasMore) {
+                            item(key = "load-more") {
+                                Button(
+                                    onClick = onLoadMore,
+                                    modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize(),
+                                    enabled = !state.refreshing,
+                                ) {
+                                    if (state.refreshing) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    } else {
+                                        Text("আরও লোড করুন")
                                     }
                                 }
-                            } else {
-                                item(key = "list-end") {
-                                    Text(
-                                        text = "মোট ${state.total} টি",
-                                        modifier = Modifier.fillMaxWidth(),
-                                        textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                            }
+                        } else {
+                            item(key = "list-end") {
+                                Text(
+                                    text = "মোট ${state.total} টি",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
