@@ -38,7 +38,7 @@ class AdminRepository @Inject constructor(
                 }
             } else {
                 val errorStr = res.errorBody()?.string()
-                val serverMsg = parseErrorMessage(errorStr)
+                val serverMsg = ApiErrorMapper.parse(errorStr).message
                 Result.failure(Exception(serverMsg ?: "Login failed"))
             }
         } catch (e: Exception) {
@@ -68,7 +68,7 @@ class AdminRepository @Inject constructor(
                 }
             } else {
                 val errorStr = res.errorBody()?.string()
-                val serverMsg = parseErrorMessage(errorStr)
+                val serverMsg = ApiErrorMapper.parse(errorStr).message
                 Result.failure(Exception(serverMsg ?: "লগইন ফেইল হয়েছে।"))
             }
         } catch (e: Exception) {
