@@ -54,7 +54,7 @@ fun NotificationsScreen(
         onSnackShown = viewModel::clearSnack,
         onFilterChange = viewModel::onFilterChange,
         filters = STATUS_CHIPS,
-        showSearch = true,
+        showSearch = false,
         itemKey = { it.id },
     ) { row ->
         NotificationRow(

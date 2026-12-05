@@ -1,24 +1,28 @@
 package com.aliftools.admin.ui.viewmodel
 
+import androidx.lifecycle.viewModelScope
+import com.aliftools.admin.data.model.PermissionsMatrixData
 import com.aliftools.admin.data.repository.AdminRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+sealed interface PermissionsMatrixUiState {
+    data object Loading : PermissionsMatrixUiState
+    data class Success(val data: PermissionsMatrixData) : PermissionsMatrixUiState
+    data class Error(val message: String) : PermissionsMatrixUiState
+}
+
 @HiltViewModel
 class PermissionsMatrixViewModel @Inject constructor(
     private val repo: AdminRepository,
 ) : ActionViewModel() {
 
-    private val _data = MutableStateFlow<Map<String, Any?>>(emptyMap())
-    val data: StateFlow<Map<String, Any?>> = _data.asStateFlow()
-
-    private val _loading = MutableStateFlow(false)
-    val loading: StateFlow<Boolean> = _loading.asStateFlow()
+    private val _state = MutableStateFlow<PermissionsMatrixUiState>(PermissionsMatrixUiState.Loading)
+    val state: StateFlow<PermissionsMatrixUiState> = _state.asStateFlow()
 
     init {
         load()
@@ -26,11 +30,60 @@ class PermissionsMatrixViewModel @Inject constructor(
 
     fun load() {
         viewModelScope.launch {
-            _loading.value = true
+            _state.value = PermissionsMatrixUiState.Loading
             repo.permissionsMatrix()
-                .onSuccess { _data.value = it }
-                .onFailure { err -> showSnack(err.message ?: "লোড ব্যর্থ হয়েছে") }
-            _loading.value = false
+                .onSuccess { raw ->
+                    _state.value = PermissionsMatrixUiState.Success(
+                        PermissionsMatrixData(
+                            matrix = permissionsMatrix(raw["matrix"]),
+                            ranks = intMap(raw["ranks"]),
+                            categories = stringMap(raw["categories"]),
+                        ),
+                    )
+                }
+                .onFailure { err ->
+                    _state.value = PermissionsMatrixUiState.Error(err.message ?: "লোড ব্যর্থ হয়েছে")
+                }
         }
+    }
+
+    private fun permissionsMatrix(raw: Any?): Map<String, Map<String, Map<String, Boolean>>> {
+        val roles = raw as? Map<*, *> ?: return emptyMap()
+        return roles.entries.mapNotNull { (role, categoriesRaw) ->
+            val roleName = role as? String ?: return@mapNotNull null
+            val categories = categoriesRaw as? Map<*, *> ?: return@mapNotNull null
+            val parsedCategories = categories.entries.mapNotNull { (category, actionsRaw) ->
+                val categoryName = category as? String ?: return@mapNotNull null
+                val actions = actionsRaw as? Map<*, *> ?: return@mapNotNull null
+                val parsedActions = actions.entries.mapNotNull { (action, granted) ->
+                    val actionName = action as? String ?: return@mapNotNull null
+                    actionName to (granted == true)
+                }.toMap()
+                categoryName to parsedActions
+            }.toMap()
+            roleName to parsedCategories
+        }.toMap()
+    }
+
+    private fun intMap(raw: Any?): Map<String, Int> {
+        val map = raw as? Map<*, *> ?: return emptyMap()
+        return map.entries.mapNotNull { (key, value) ->
+            val k = key as? String ?: return@mapNotNull null
+            val v = when (value) {
+                is Number -> value.toInt()
+                is String -> value.toIntOrNull()
+                else -> null
+            } ?: return@mapNotNull null
+            k to v
+        }.toMap()
+    }
+
+    private fun stringMap(raw: Any?): Map<String, String> {
+        val map = raw as? Map<*, *> ?: return emptyMap()
+        return map.entries.mapNotNull { (key, value) ->
+            val k = key as? String ?: return@mapNotNull null
+            val v = value as? String ?: return@mapNotNull null
+            k to v
+        }.toMap()
     }
 }
