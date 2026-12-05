@@ -131,6 +131,23 @@ Query: `page`, `status` ∈ queued|processing|sent|dead. Response: `{ rows, tota
 ### `POST /api/admin/notifications/{id}/{action}` — `AdminNotificationsApiAction` (T1.1)
 Unified route: `retry` requeues a dead-letter row; `delete` removes it. Unknown `action` → `400` `{ success: false, message: "Unknown notification action." }`.
 
+### `GET /api/admin/role-hierarchy` — `AdminRoleHierarchyApiAction` (permission `admin-role-hierarchy`; superadmin in practice)
+Response `{ ranks, defaultRanks }` — `ranks` sorted descending, keys `superadmin|admin|staff|user`, `defaultRanks` = `{superadmin:100, admin:50, staff:25, user:10}` (`RoleRankRepository::DEFAULT_ROLE_RANK`).
+
+### `POST /api/admin/role-hierarchy` — same action (permission `admin-role-hierarchy-update`)
+- `do=save_ranks` — `{ superadmin, admin, staff, user }` integers `0..1000`; server applies the `role` default for a missing key; invalid → `400`. Logs `admin.role_hierarchy_updated`.
+- `do=reset` — resets all ranks to defaults. Logs `admin.role_hierarchy_reset`.
+Both return `{ message }`.
+
+### `GET /api/admin/permissions-matrix` — `AdminPermissionsMatrixApiAction` (permission `admin-permissions-matrix`; superadmin)
+Response `{ matrix, ranks, categories }` — `matrix[role][category][action] = bool`, `ranks` sorted descending, `categories` = `PermissionService::getCategories()` (`category key -> Bengali label`).
+
+### `GET/POST /api/admin/categories` — `AdminCategoriesApiAction` (permission `admin-categories`, granular `admin-categories-create|update|delete`)
+- `do=create` — `{name, slug?, icon?, description?, accent?, sort_order?}` (slug auto-derived from name).
+- `do=update` — `{id, name, icon?, description?, accent?, sort_order?, status?}`; `status` `active|inactive`. Note: `slug` is **not** updated.
+- `do=toggle`, `do=delete`.
+Category field `accent` defaults `blue`, `icon` `grid`.
+
 ---
 
 ## 1A. Recharges / Receipts — `AdminRechargesApiAction`

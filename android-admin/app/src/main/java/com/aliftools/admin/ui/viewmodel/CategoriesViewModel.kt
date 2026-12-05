@@ -53,6 +53,34 @@ class CategoriesViewModel @Inject constructor(
         )
     }
 
+    fun update(
+        id: Int,
+        name: String,
+        icon: String,
+        description: String,
+        accent: String,
+        sortOrder: Int,
+        status: String,
+    ) {
+        runAction(
+            refreshList = false,
+            messageOf = { it.message ?: "হালনাগাদ হয়েছে" },
+            block = {
+                repo.categoriesAction(
+                    "update",
+                    id = id,
+                    name = name,
+                    icon = icon,
+                    description = description,
+                    accent = accent,
+                    sortOrder = sortOrder,
+                    status = status,
+                )
+            },
+            onSuccess = { load() },
+        )
+    }
+
     fun toggle(id: Int) {
         runAction(
             refreshList = false,

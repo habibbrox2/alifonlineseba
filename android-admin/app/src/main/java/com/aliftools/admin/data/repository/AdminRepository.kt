@@ -336,6 +336,14 @@ class AdminRepository @Inject constructor(
         return safeApiCall { adminApi.roleHierarchy() }
     }
 
+    suspend fun saveRoleRanks(ranks: Map<String, String>): Result<ActionResponse> {
+        return safeApiCall { adminApi.saveRoleRanks(ranks) }
+    }
+
+    suspend fun resetRoleRanks(): Result<ActionResponse> {
+        return safeApiCall { adminApi.resetRoleRanks() }
+    }
+
     // Permissions matrix
     suspend fun permissionsMatrix(): Result<Map<String, Any?>> {
         return safeApiCall { adminApi.permissionsMatrix() }

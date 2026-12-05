@@ -2,6 +2,8 @@
 
 ## Secrets / signing
 - Release signing uses `ADMIN_KEYSTORE_BASE64`, `ADMIN_STORE_PASSWORD`, `ADMIN_KEY_ALIAS`, `ADMIN_KEY_PASSWORD`, `ADMIN_BASE_URL`, optional `ANDROID_GOOGLE_SERVICES_JSON`.
+- Release builds **require** an explicit `ADMIN_BASE_URL` (env var or `android-admin/local.properties`); `ADMIN_BASE_URL` must use `https://`. A release task with no explicit URL, or a non-HTTPS URL, fails fast. The `https://allseba.online/` fallback only applies to debug builds.
+
 - Never commit `android-admin/keystore.properties`, `*.jks`, `*.keystore`, `*.p12`, `*.pfx`.
 - Generate keystore once with keytool, back it up outside the repo; SHA-1s go to Firebase console if phone auth is enabled.
 

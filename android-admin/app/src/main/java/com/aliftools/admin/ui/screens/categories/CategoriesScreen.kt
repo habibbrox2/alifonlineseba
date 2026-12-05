@@ -8,10 +8,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ToggleOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -19,7 +24,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,6 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aliftools.admin.ui.components.AdminScaffold
@@ -44,6 +54,7 @@ fun CategoriesScreen(
     val snack by viewModel.snack.collectAsState()
     var name by remember { mutableStateOf("") }
     var slug by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<Map<String, Any?>?>(null) }
 
     AdminScaffold(
         title = "ক্যাটাগরি",
@@ -96,7 +107,7 @@ fun CategoriesScreen(
             }
 
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(rows) { row ->
+                items(rows, key = { (it["id"] as? Number)?.toInt() ?: (it["id"] as? String)?.toIntOrNull() ?: 0 }) { row ->
                     val id = (row["id"] as? Number)?.toInt() ?: (row["id"] as? String)?.toIntOrNull() ?: 0
                     val title = row["name"]?.toString() ?: ""
                     val status = row["status"]?.toString() ?: ""
@@ -106,11 +117,17 @@ fun CategoriesScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(text = title, style = MaterialTheme.typography.titleSmall)
                                 Text(text = "স্ট্যাটাস: $status", style = MaterialTheme.typography.bodySmall)
                             }
                             Row {
+                                IconButton(
+                                    onClick = { editing = row },
+                                    enabled = !busy,
+                                ) {
+                                    Icon(Icons.Default.Edit, contentDescription = "সম্পাদনা করুন")
+                                }
                                 IconButton(onClick = { if (id > 0) viewModel.toggle(id) }, enabled = !busy) {
                                     Icon(Icons.Default.ToggleOff, contentDescription = "টগল")
                                 }
@@ -124,4 +141,109 @@ fun CategoriesScreen(
             }
         }
     }
+
+    editing?.let { row ->
+        EditCategoryDialog(
+            row = row,
+            busy = busy,
+            onDismiss = { editing = null },
+            onSave = { id, nameValue, icon, description, accent, sortOrder, status ->
+                viewModel.update(id, nameValue, icon, description, accent, sortOrder, status)
+                editing = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun EditCategoryDialog(
+    row: Map<String, Any?>,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (id: Int, name: String, icon: String, description: String, accent: String, sortOrder: Int, status: String) -> Unit,
+) {
+    val id = (row["id"] as? Number)?.toInt() ?: (row["id"] as? String)?.toIntOrNull() ?: 0
+    var name by remember(row) { mutableStateOf(row["name"]?.toString() ?: "") }
+    var icon by remember(row) { mutableStateOf(row["icon"]?.toString() ?: "grid") }
+    var description by remember(row) { mutableStateOf(row["description"]?.toString() ?: "") }
+    var accent by remember(row) { mutableStateOf(row["accent"]?.toString() ?: "blue") }
+    var sortOrder by remember(row) { mutableStateOf(row["sort_order"]?.toString() ?: "0") }
+    var status by remember(row) { mutableStateOf(row["status"]?.toString() ?: "active") }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("ক্যাটাগরি সম্পাদনা") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("নাম") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = icon,
+                    onValueChange = { icon = it },
+                    label = { Text("আইকন") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("বিবরণ") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                )
+                OutlinedTextField(
+                    value = accent,
+                    onValueChange = { accent = it },
+                    label = { Text("অ্যাকসেন্ট") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = sortOrder,
+                    onValueChange = { input -> sortOrder = input.filter { it.isDigit() } },
+                    label = { Text("সর্ট অর্ডার") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (status == "active") "সক্রিয়" else "নিষ্ক্রিয়",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Switch(
+                        checked = status == "active",
+                        onCheckedChange = { status = if (it) "active" else "inactive" },
+                        enabled = !busy,
+                        modifier = Modifier.semantics { contentDescription = "স্ট্যাটাস" },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(id, name.trim(), icon.trim(), description.trim(), accent.trim(), sortOrder.toIntOrNull() ?: 0, status) },
+                enabled = !busy && name.isNotBlank(),
+            ) { Text("সংরক্ষণ করুন") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("বাতিল") }
+        },
+    )
 }

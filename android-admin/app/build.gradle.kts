@@ -36,9 +36,24 @@ fun localProperty(key: String): String? =
     localProperties.getProperty(key)?.takeIf { it.isNotBlank() }
 
 val releaseStoreFile = secret("ADMIN_STORE_FILE", "storeFile")
-val baseUrl = secret("ADMIN_BASE_URL")
-    ?: localProperty("ADMIN_BASE_URL")
-    ?: "https://allseba.online/"
+
+// A release must not silently ship the fallback host: require an explicit
+// ADMIN_BASE_URL, and require it to be HTTPS.
+val explicitBaseUrl = secret("ADMIN_BASE_URL") ?: localProperty("ADMIN_BASE_URL")
+val baseUrl = explicitBaseUrl ?: "https://allseba.online/"
+
+val isReleaseBuildRequested = gradle.startParameter.taskNames.any { task ->
+    task.contains("Release", ignoreCase = true)
+}
+if (isReleaseBuildRequested) {
+    require(!explicitBaseUrl.isNullOrBlank()) {
+        "Release builds require an explicit ADMIN_BASE_URL (set ADMIN_BASE_URL env or local.properties); " +
+            "the fallback host must not ship in a release APK."
+    }
+    require(explicitBaseUrl.startsWith("https://")) {
+        "ADMIN_BASE_URL must use HTTPS for release builds; got '$explicitBaseUrl'."
+    }
+}
 
 val rawVersionName = System.getenv("APP_VERSION_NAME")
     ?: System.getenv("GITHUB_REF_NAME")?.removePrefix("android-admin-v")?.removePrefix("v")

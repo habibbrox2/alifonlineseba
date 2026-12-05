@@ -259,6 +259,19 @@ interface AdminApiService {
         @Query("page") page: Int = 1
     ): Response<ApiResponse<Map<String, Any?>>>
 
+    @FormUrlEncoded
+    @POST("api/admin/role-hierarchy")
+    suspend fun saveRoleRanks(
+        @FieldMap ranks: Map<String, String>,
+        @Field("do") action: String = "save_ranks",
+    ): Response<ApiResponse<ActionResponse>>
+
+    @FormUrlEncoded
+    @POST("api/admin/role-hierarchy")
+    suspend fun resetRoleRanks(
+        @Field("do") action: String = "reset",
+    ): Response<ApiResponse<ActionResponse>>
+
     @GET("api/admin/role-hierarchy")
     suspend fun roleHierarchy(): Response<ApiResponse<Map<String, Any?>>>
 
