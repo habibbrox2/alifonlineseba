@@ -62,7 +62,7 @@ object NetworkModule {
      * and logout presents the access token explicitly, so neither wants the
      * bearer-attach interceptor — and routing them through the main client
      * would make AuthInterceptor -> AuthApiService -> OkHttpClient a Dagger
-     * dependency cycle ([Dagger/DependencyCycle] at kapt time).
+     * dependency cycle ([Dagger/DependencyCycle] at annotation-processing time).
      */
     @Provides
     @Singleton

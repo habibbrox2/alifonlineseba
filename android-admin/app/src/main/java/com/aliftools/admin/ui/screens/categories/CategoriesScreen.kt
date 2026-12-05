@@ -107,8 +107,12 @@ fun CategoriesScreen(
             }
 
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(rows, key = { (it["id"] as? Number)?.toInt() ?: (it["id"] as? String)?.toIntOrNull() ?: 0 }) { row ->
-                    val id = (row["id"] as? Number)?.toInt() ?: (row["id"] as? String)?.toIntOrNull() ?: 0
+                val displayRows = rows
+                    .mapNotNull { row -> rowId(row)?.let { id -> CategoryRow(id = id, source = row) } }
+                    .distinctBy { it.id }
+                items(displayRows, key = { it.id }) { entry ->
+                    val row = entry.source
+                    val id = entry.id
                     val title = row["name"]?.toString() ?: ""
                     val status = row["status"]?.toString() ?: ""
                     Card(modifier = Modifier.fillMaxWidth()) {
@@ -155,6 +159,11 @@ fun CategoriesScreen(
     }
 }
 
+private data class CategoryRow(val id: Int, val source: Map<String, Any?>)
+
+private fun rowId(row: Map<String, Any?>): Int? =
+    ((row["id"] as? Number)?.toInt() ?: (row["id"] as? String)?.toIntOrNull())?.takeIf { it > 0 }
+
 @Composable
 private fun EditCategoryDialog(
     row: Map<String, Any?>,
@@ -162,7 +171,7 @@ private fun EditCategoryDialog(
     onDismiss: () -> Unit,
     onSave: (id: Int, name: String, icon: String, description: String, accent: String, sortOrder: Int, status: String) -> Unit,
 ) {
-    val id = (row["id"] as? Number)?.toInt() ?: (row["id"] as? String)?.toIntOrNull() ?: 0
+    val id = rowId(row) ?: 0
     var name by remember(row) { mutableStateOf(row["name"]?.toString() ?: "") }
     var icon by remember(row) { mutableStateOf(row["icon"]?.toString() ?: "grid") }
     var description by remember(row) { mutableStateOf(row["description"]?.toString() ?: "") }
@@ -211,7 +220,7 @@ private fun EditCategoryDialog(
                 )
                 OutlinedTextField(
                     value = sortOrder,
-                    onValueChange = { input -> sortOrder = input.filter { it.isDigit() } },
+                    onValueChange = { input -> sortOrder = input.filter { it in '0'..'9' } },
                     label = { Text("সর্ট অর্ডার") },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy,

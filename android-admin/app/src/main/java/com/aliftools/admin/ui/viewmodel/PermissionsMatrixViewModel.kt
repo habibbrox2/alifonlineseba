@@ -57,12 +57,19 @@ class PermissionsMatrixViewModel @Inject constructor(
                 val actions = actionsRaw as? Map<*, *> ?: return@mapNotNull null
                 val parsedActions = actions.entries.mapNotNull { (action, granted) ->
                     val actionName = action as? String ?: return@mapNotNull null
-                    actionName to (granted == true)
+                    actionName to isGranted(granted)
                 }.toMap()
                 categoryName to parsedActions
             }.toMap()
             roleName to parsedCategories
         }.toMap()
+    }
+
+    private fun isGranted(granted: Any?): Boolean = when (granted) {
+        true -> true
+        is Number -> granted.toDouble() == 1.0
+        is String -> granted == "true" || granted == "1"
+        else -> false
     }
 
     private fun intMap(raw: Any?): Map<String, Int> {

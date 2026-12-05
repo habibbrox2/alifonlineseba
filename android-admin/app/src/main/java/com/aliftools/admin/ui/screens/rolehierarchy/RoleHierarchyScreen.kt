@@ -132,7 +132,7 @@ private fun RoleHierarchyContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        items(roleOrder) { role ->
+        items(roleOrder, key = { it }) { role ->
             val label = ROLE_LABELS[role] ?: role
             val current = values[role].orEmpty()
             val defaultRank = defaultRanks[role]
@@ -161,7 +161,7 @@ private fun RoleHierarchyContent(
                     }
                     OutlinedTextField(
                         value = current,
-                        onValueChange = { input -> values = values + (role to input.filter { it.isDigit() }) },
+                        onValueChange = { input -> values = values + (role to input.filter { it in '0'..'9' }) },
                         label = { Text("পদক্ষেপ") },
                         singleLine = true,
                         enabled = !busy,
@@ -196,7 +196,7 @@ private fun RoleHierarchyContent(
             busy = busy,
             onConfirm = {
                 confirmSave = false
-                onSave(parsed)
+                if (valid) onSave(parsed)
             },
             onDismiss = { confirmSave = false },
         )
