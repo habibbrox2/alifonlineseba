@@ -53,6 +53,7 @@ import com.aliftools.admin.ui.components.design.StatusPill
 import com.aliftools.admin.ui.model.ScreenState
 import com.aliftools.admin.ui.theme.AlifAdminTheme
 import com.aliftools.admin.ui.viewmodel.CategoriesViewModel
+import com.aliftools.admin.util.asIntOrNull
 import com.aliftools.admin.util.BiometricHelper
 import com.aliftools.admin.util.BiometricReauth
 
@@ -304,7 +305,7 @@ private data class CategoryUpdate(
 )
 
 private fun rowId(row: Map<String, Any?>): Int? =
-    ((row["id"] as? Number)?.toInt() ?: (row["id"] as? String)?.toIntOrNull())?.takeIf { it > 0 }
+    row["id"].asIntOrNull()?.takeIf { it > 0 }
 
 @Composable
 private fun EditCategoryDialog(
