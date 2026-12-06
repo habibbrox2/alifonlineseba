@@ -1,9 +1,10 @@
 package com.aliftools.admin.ui.screens.login
 
-import androidx.activity.ComponentActivity
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.setContent
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,8 +15,10 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import com.aliftools.admin.MainActivity
 import com.aliftools.admin.data.model.LoginResponse
 import com.aliftools.admin.data.model.User
@@ -28,8 +31,10 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -48,6 +53,25 @@ class LoginScreenUiTest {
     /** Launches the production MainActivity, so LoginScreen finds a real Activity context. */
     @get:Rule
     val compose: ComposeTestRule = createEmptyComposeRule()
+
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    @Before
+    fun grantNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.uiAutomation.grantRuntimePermission(
+                instrumentation.targetContext.packageName,
+                Manifest.permission.POST_NOTIFICATIONS,
+            )
+        }
+    }
+
+    @After
+    fun closeActivity() {
+        scenario?.close()
+        scenario = null
+    }
 
     private fun loginResponse() = LoginResponse(
         token = "t",
@@ -114,7 +138,7 @@ class LoginScreenUiTest {
     private val identifierField get() = compose.onNodeWithText("ইউজারনেম / ফোন")
 
     private fun setScreen(repository: AdminRepository, onLoginSuccess: (String) -> Unit = {}) {
-        ActivityScenario.launch(MainActivity::class.java).onActivity { activity ->
+        scenario = ActivityScenario.launch(MainActivity::class.java).onActivity { activity ->
             activity.setContent {
                 LoginScreen(
                     onLoginSuccess = onLoginSuccess,
@@ -134,8 +158,12 @@ class LoginScreenUiTest {
     private fun fillForm(identifier: String, password: String) {
         identifierField.performTextInput(identifier)
         passwordField().performTextInput(password)
-        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        scenario?.onActivity { activity ->
+            val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        }
         compose.waitForIdle()
+        compose.onNodeWithText("লগইন করুন").performScrollTo()
     }
 
     @Test
