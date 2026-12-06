@@ -346,7 +346,7 @@ final class AdminApiTest extends \Codeception\Test\Unit
             );
         }
         if (preg_match('#^/api/admin/users$#', $uri)) {
-            return new AdminUsersApiAction($this->users, $this->permissions);
+            return new AdminUsersApiAction($this->users, $this->permissions, $this->logs);
         }
         if (preg_match('#^/api/admin/orders$#', $uri)) {
             return new AdminOrdersApiAction($this->orders, $this->bulk);
@@ -372,7 +372,7 @@ final class AdminApiTest extends \Codeception\Test\Unit
             return new AdminWithdrawsApiAction($this->withdraws, $this->withdrawService);
         }
         if (preg_match('#^/api/admin/staff$#', $uri)) {
-            return new AdminStaffApiAction($this->users, $this->permissions);
+            return new AdminStaffApiAction($this->users, $this->permissions, $this->logs);
         }
         if (preg_match('#^/api/admin/settings$#', $uri)) {
             return new AdminSettingsApiAction($this->settings);
