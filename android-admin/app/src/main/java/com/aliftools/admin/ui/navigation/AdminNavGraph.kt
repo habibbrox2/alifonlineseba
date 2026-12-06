@@ -19,5 +19,22 @@ sealed class Screen(val route: String) {
     data object Referrals : Screen("referrals")
     data object RoleHierarchy : Screen("role_hierarchy")
     data object PermissionsMatrix : Screen("permissions_matrix")
-    data class Receipt(val rechargeId: Int) : Screen("receipt/${rechargeId}")
+    data class OrderDetail(val orderId: Int) : Screen("orders/$orderId") {
+        companion object {
+            const val ROUTE_PATTERN = "orders/{orderId}"
+            const val ARG_ORDER_ID = "orderId"
+        }
+    }
+    data class UserEdit(val userId: Int) : Screen("users/$userId/edit") {
+        companion object {
+            const val ROUTE_PATTERN = "users/{userId}/edit"
+            const val ARG_USER_ID = "userId"
+        }
+    }
+    data class Receipt(val rechargeId: Int) : Screen("receipt/$rechargeId") {
+        companion object {
+            const val ROUTE_PATTERN = "receipt/{rechargeId}"
+            const val ARG_RECHARGE_ID = "rechargeId"
+        }
+    }
 }

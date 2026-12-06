@@ -1,8 +1,8 @@
 package com.aliftools.admin.ui.viewmodel
 
+import androidx.lifecycle.viewModelScope
 import com.aliftools.admin.data.repository.AdminRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,7 +29,7 @@ class CategoriesViewModel @Inject constructor(
             _loading.value = true
             repo.categories()
                 .onSuccess { data ->
-                    val list = data["rows"] as? List<*> ?: emptyList()
+                    val list = data["rows"] as? List<*> ?: emptyList<Any?>()
                     _rows.value = list.filterIsInstance<Map<String, Any?>>()
                 }
                 .onFailure { err ->
@@ -39,11 +39,37 @@ class CategoriesViewModel @Inject constructor(
         }
     }
 
-    fun create(name: String, slug: String) {
+    fun create(name: String, slug: String, description: String = "", sortOrder: Int = 0) {
         runAction(
             refreshList = false,
             messageOf = { it.message ?: "তৈরি হয়েছে" },
-            block = { repo.categoriesAction("create", name = name, slug = slug) },
+            block = {
+                repo.categoriesAction(
+                    action = "create",
+                    name = name,
+                    slug = slug,
+                    description = description,
+                    sortOrder = sortOrder,
+                )
+            },
+            onSuccess = { load() },
+        )
+    }
+
+    fun update(id: Int, name: String, description: String, sortOrder: Int, status: String) {
+        runAction(
+            refreshList = false,
+            messageOf = { it.message ?: "আপডেট হয়েছে" },
+            block = {
+                repo.categoriesAction(
+                    action = "update",
+                    id = id,
+                    name = name,
+                    description = description,
+                    sortOrder = sortOrder,
+                    status = status,
+                )
+            },
             onSuccess = { load() },
         )
     }

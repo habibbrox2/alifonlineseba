@@ -3,6 +3,8 @@ package com.aliftools.admin.data.api
 import com.aliftools.admin.BuildConfig
 import com.aliftools.admin.data.model.*
 import com.google.gson.annotations.SerializedName
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.*
@@ -76,6 +78,20 @@ interface AdminApiService {
         @Query("trashed") trashed: String? = null
     ): Response<ApiResponse<PagedResponse<User>>>
 
+    @GET("api/admin/users/{id}")
+    suspend fun userDetail(@Path("id") id: Int): Response<ApiResponse<UserEditEnvelope>>
+
+    @FormUrlEncoded
+    @POST("api/admin/users/{id}")
+    suspend fun userEditSave(
+        @Path("id") id: Int,
+        @Field("full_name") fullName: String,
+        @Field("username") username: String,
+        @Field("phone") phone: String,
+        @Field("email") email: String,
+        @Field("date_of_birth") dateOfBirth: String,
+    ): Response<ApiResponse<UserEditEnvelope>>
+
     @FormUrlEncoded
     @POST("api/admin/users")
     suspend fun usersAction(
@@ -87,7 +103,8 @@ interface AdminApiService {
         @Field("phone") phone: String? = null,
         @Field("password") password: String? = null,
         @Field("role") role: String? = null,
-        @Field("email") email: String? = null
+        @Field("email") email: String? = null,
+        @Field("full_name") fullName: String? = null,
     ): Response<ApiResponse<ActionResponse>>
 
     @GET("api/admin/orders")
@@ -96,6 +113,27 @@ interface AdminApiService {
         @Query("q") query: String? = null,
         @Query("scope") scope: String? = null
     ): Response<ApiResponse<PagedResponse<AdminOrder>>>
+
+    @GET("api/admin/orders/{id}")
+    suspend fun orderDetail(@Path("id") id: Int): Response<ApiResponse<Map<String, Any?>>>
+
+    @FormUrlEncoded
+    @POST("api/admin/orders/{id}")
+    suspend fun orderAction(
+        @Path("id") id: Int,
+        @Field("do") action: String,
+        @Field("status") status: String? = null,
+        @Field("reason") reason: String? = null,
+        @Field("admin_note") adminNote: String? = null,
+    ): Response<ApiResponse<Map<String, Any?>>>
+
+    @Multipart
+    @POST("api/admin/orders/{id}")
+    suspend fun orderAttach(
+        @Path("id") id: Int,
+        @Part("do") action: RequestBody,
+        @Part deliverable: MultipartBody.Part,
+    ): Response<ApiResponse<Map<String, Any?>>>
 
     @FormUrlEncoded
     @POST("api/admin/orders")
@@ -144,7 +182,8 @@ interface AdminApiService {
     @GET("api/admin/staff")
     suspend fun staff(
         @Query("page") page: Int = 1,
-        @Query("q") query: String? = null
+        @Query("q") query: String? = null,
+        @Query("trashed") trashed: String? = null,
     ): Response<ApiResponse<PagedResponse<User>>>
 
     @FormUrlEncoded
@@ -152,6 +191,7 @@ interface AdminApiService {
     suspend fun staffAction(
         @Field("do") action: String,
         @Field("user_id") id: Int? = null,
+        @Field("role") role: String? = null,
     ): Response<ApiResponse<ActionResponse>>
 
     @GET("api/admin/settings")
@@ -224,16 +264,44 @@ interface AdminApiService {
     suspend fun ledger(
         @Query("page") page: Int = 1,
         @Query("scope") scope: String? = null,
+        @Query("type") type: String? = null,
         @Query("q") query: String? = null
     ): Response<ApiResponse<Map<String, Any?>>>
 
+    @FormUrlEncoded
+    @POST("api/admin/ledger")
+    suspend fun ledgerWithdrawRequest(
+        @Field("amount") amount: String,
+        @Field("method") method: String,
+        @Field("account_details") accountDetails: String,
+        @Field("note") note: String? = null,
+    ): Response<ApiResponse<ActionResponse>>
+
     @GET("api/admin/referrals")
     suspend fun referrals(
-        @Query("page") page: Int = 1
+        @Query("page") page: Int = 1,
+        @Query("status") status: String? = null,
+        @Query("q") query: String? = null,
     ): Response<ApiResponse<Map<String, Any?>>>
+
+    @FormUrlEncoded
+    @POST("api/admin/referrals")
+    suspend fun referralsAction(
+        @Field("do") action: String,
+        @Field("referral_id") referralId: Int,
+        @Field("admin_note") adminNote: String? = null,
+        @Field("reason") reason: String? = null,
+    ): Response<ApiResponse<ActionResponse>>
 
     @GET("api/admin/role-hierarchy")
     suspend fun roleHierarchy(): Response<ApiResponse<Map<String, Any?>>>
+
+    @FormUrlEncoded
+    @POST("api/admin/role-hierarchy")
+    suspend fun roleHierarchyAction(
+        @Field("do") action: String,
+        @FieldMap ranks: Map<String, String> = emptyMap(),
+    ): Response<ApiResponse<Map<String, Any?>>>
 
     @GET("api/admin/permissions-matrix")
     suspend fun permissionsMatrix(): Response<ApiResponse<Map<String, Any?>>>
@@ -288,3 +356,10 @@ data class WithdrawEnvelope(
 
 /** GET /api/devices returns `{devices: [...]}`. */
 data class DeviceListEnvelope(val devices: List<Device>)
+
+/** GET|POST /api/admin/users/{id} returns `{user, birthDateDisplay, message?}`. */
+data class UserEditEnvelope(
+    val user: User,
+    val birthDateDisplay: String? = null,
+    val message: String? = null,
+)

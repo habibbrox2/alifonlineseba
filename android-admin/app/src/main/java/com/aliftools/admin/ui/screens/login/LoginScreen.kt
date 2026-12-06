@@ -9,14 +9,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
@@ -25,12 +30,13 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -46,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -54,27 +61,15 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aliftools.admin.ui.auth.FirebasePhoneSignIn
 import com.aliftools.admin.ui.auth.FirebasePhoneSignIn.Companion.findActivity
+import com.aliftools.admin.ui.components.AdminCard
 import com.aliftools.admin.ui.theme.AlifAdminTheme
 import com.aliftools.admin.ui.viewmodel.LoginUiState
 import com.aliftools.admin.ui.viewmodel.LoginViewModel
 
-/**
- * Login form.
- *
- * Three ways in, all landing on the same success path: username + password,
- * the same credentials with "remember me" so a shop phone does not retype the
- * username every shift, and a Firebase phone sign-in for operators who should
- * not hold a password at all.
- *
- * The Firebase path is only offered when the build actually has a Firebase app
- * (a `google-services.json`); without it the button is hidden rather than shown
- * and left to fail, because a dead control on a login screen reads as a broken
- * product.
- */
 @Composable
 fun LoginScreen(
     onLoginSuccess: (String) -> Unit,
-    viewModel: LoginViewModel = hiltViewModel()
+    viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
     val remembered by viewModel.rememberedIdentifier.collectAsState()
@@ -84,9 +79,8 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    // Firebase phone sign-in. Absent from builds with no google-services.json,
-    // in which case the whole block below never renders a control.
     val context = LocalContext.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val phoneSignIn = remember(context) { context.findActivity()?.let { FirebasePhoneSignIn(it) } }
     val firebaseAvailable = remember(phoneSignIn) { phoneSignIn?.isAvailable() == true }
     var otpDialog by remember { mutableStateOf(false) }
@@ -94,22 +88,21 @@ fun LoginScreen(
     var phoneBusy by remember { mutableStateOf(false) }
     var phoneError by remember { mutableStateOf<String?>(null) }
 
+    fun submitCredentials() {
+        keyboard?.hide()
+        viewModel.login(identifier, password, rememberMe)
+    }
+
     fun beginPhoneSignIn() {
         val helper = phoneSignIn ?: return
         phoneError = null
         val raw = identifier.trim()
-        // The Firebase button shares the identifier field, which also accepts a
-        // username. Sending "admin" to Play Services produces an opaque SDK
-        // error, so reject anything that is not actually a phone number here
-        // and say why in the user's own words.
         val digits = raw.removePrefix("+").filter { it.isDigit() }
         if (digits.length < 9 || digits.length > 15 || digits.length != raw.removePrefix("+").length) {
             phoneError = "ফোন সাইন ইনের জন্য সঠিক ফোন নম্বর দিন (যেমন 01712345678)।"
             return
         }
-        // Play Services needs a country code; a bare 01XXXXXXXXX reads as a
-        // local number, which is what a Bangladeshi operator will type.
-        val e164 = if (raw.startsWith("+")) raw else "+880${raw.removePrefix("0")}".trimEnd('+')
+        val e164 = if (raw.startsWith("+")) raw else "+880${raw.removePrefix("0")}"
         phoneBusy = true
         helper.start(
             phoneNumber = e164,
@@ -117,21 +110,24 @@ fun LoginScreen(
                 phoneBusy = false
                 viewModel.loginWithFirebase(token, provider = "phone")
             },
-            onCodeSent = { phoneBusy = false; otpDialog = true; otpCode = "" },
-            onError = { msg -> phoneBusy = false; phoneError = msg },
+            onCodeSent = {
+                phoneBusy = false
+                otpDialog = true
+                otpCode = ""
+            },
+            onError = { msg ->
+                phoneBusy = false
+                phoneError = msg
+            },
         )
     }
 
-    // Seed the identifier once from what "remember me" stored.
     LaunchedEffect(remembered) {
         if (!remembered.isNullOrBlank() && identifier.isBlank()) {
             identifier = remembered.orEmpty()
         }
     }
 
-    // Navigation is a side effect of reaching Success and must run in an
-    // effect: calling it directly in composition re-fires on every
-    // recomposition and can push the dashboard twice.
     LaunchedEffect(state) {
         if (state is LoginUiState.Success) {
             onLoginSuccess((state as LoginUiState.Success).role)
@@ -147,21 +143,23 @@ fun LoginScreen(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                             MaterialTheme.colorScheme.background,
-                        )
-                    )
-                ),
+                            MaterialTheme.colorScheme.background,
+                        ),
+                    ),
+                )
+                .imePadding(),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .widthIn(max = 440.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(56.dp))
                 BrandMark()
                 Spacer(Modifier.height(16.dp))
                 Text(
@@ -175,15 +173,13 @@ fun LoginScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(28.dp))
 
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
+                AdminCard(containerColor = MaterialTheme.colorScheme.surface) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         OutlinedTextField(
                             value = identifier,
                             onValueChange = { identifier = it },
@@ -195,18 +191,19 @@ fun LoginScreen(
                                 imeAction = ImeAction.Next,
                             ),
                             singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
+                            shape = MaterialTheme.shapes.small,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
                             enabled = !busy,
                         )
-                        Spacer(Modifier.height(12.dp))
+
                         OutlinedTextField(
                             value = password,
                             onValueChange = { password = it },
                             label = { Text("পাসওয়ার্ড") },
                             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                            // The toggle exists because the password field has
-                            // no autofill hint space here and a mistyped
-                            // character is the single most common support call.
                             trailingIcon = {
                                 IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                     Icon(
@@ -233,15 +230,18 @@ fun LoginScreen(
                                 keyboardType = KeyboardType.Password,
                                 imeAction = ImeAction.Done,
                             ),
+                            keyboardActions = KeyboardActions(onDone = { submitCredentials() }),
                             singleLine = true,
-                            shape = MaterialTheme.shapes.medium,
+                            shape = MaterialTheme.shapes.small,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
                             enabled = !busy,
                         )
 
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Switch(
@@ -250,9 +250,6 @@ fun LoginScreen(
                                 enabled = !busy,
                             )
                             Spacer(Modifier.width(10.dp))
-                            // Password is deliberately never stored; the copy
-                            // says so, because users assume "remember me" means
-                            // the password and are surprised on the next phone.
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "আমাকে মনে রাখুন",
@@ -266,14 +263,17 @@ fun LoginScreen(
                             }
                         }
 
-                        Spacer(Modifier.height(16.dp))
+                        if (state is LoginUiState.Error) {
+                            ErrorBanner((state as LoginUiState.Error).message)
+                        }
+
                         Button(
-                            onClick = { viewModel.login(identifier, password, rememberMe) },
+                            onClick = ::submitCredentials,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp),
+                                .height(50.dp),
                             enabled = !busy,
-                            shape = MaterialTheme.shapes.medium,
+                            shape = MaterialTheme.shapes.small,
                         ) {
                             if (busy) {
                                 CircularProgressIndicator(
@@ -287,40 +287,29 @@ fun LoginScreen(
                                 Text("লগইন করুন", style = MaterialTheme.typography.labelLarge)
                             }
                         }
-
-                        if (state is LoginUiState.Error) {
-                            Text(
-                                text = (state as LoginUiState.Error).message,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(top = 10.dp),
-                            )
-                        }
                     }
                 }
 
                 if (firebaseAvailable) {
-                    phoneError?.let {
-                        Text(
-                            text = it,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(top = 12.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(20.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Divider(modifier = Modifier.weight(1f))
+                        HorizontalDivider(
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
                         Text(
                             text = "অথবা",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
-                        Divider(modifier = Modifier.weight(1f))
+                        HorizontalDivider(
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
                     }
                     Spacer(Modifier.height(16.dp))
                     FirebasePhoneButton(
@@ -328,13 +317,14 @@ fun LoginScreen(
                         loading = phoneBusy,
                         onClick = ::beginPhoneSignIn,
                     )
+                    phoneError?.let { msg ->
+                        Spacer(Modifier.height(10.dp))
+                        ErrorBanner(msg)
+                    }
                 }
-
-                Spacer(Modifier.height(32.dp))
             }
         }
 
-        // SMS fallback: shown only when Play Services could not auto-verify.
         if (otpDialog) {
             OtpDialog(
                 code = otpCode,
@@ -348,35 +338,70 @@ fun LoginScreen(
                             phoneBusy = false
                             viewModel.loginWithFirebase(token, provider = "phone")
                         },
-                        onError = { msg -> phoneBusy = false; phoneError = msg },
+                        onError = { msg ->
+                            phoneBusy = false
+                            phoneError = msg
+                        },
                     )
                 },
-                onDismiss = { otpDialog = false; phoneSignIn?.reset() },
+                onDismiss = {
+                    otpDialog = false
+                    phoneSignIn?.reset()
+                },
             )
         }
     }
 }
 
-/** The app mark: a tinted circle carrying the initial, so the header is not bare text. */
+@Composable
+private fun ErrorBanner(message: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.ErrorOutline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = message,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
 @Composable
 private fun BrandMark() {
-    Box(
-        modifier = Modifier
-            .size(72.dp)
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), CircleShape),
-        contentAlignment = Alignment.Center,
+    Surface(
+        modifier = Modifier.size(72.dp),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(MaterialTheme.colorScheme.primary, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "A",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onPrimary,
-            )
+        Box(contentAlignment = Alignment.Center) {
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = RoundedCornerShape(15.dp),
+                color = MaterialTheme.colorScheme.primary,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.AdminPanelSettings,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -392,8 +417,8 @@ private fun FirebasePhoneButton(
         enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp),
-        shape = MaterialTheme.shapes.medium,
+            .height(50.dp),
+        shape = MaterialTheme.shapes.small,
     ) {
         if (loading) {
             CircularProgressIndicator(
@@ -411,7 +436,6 @@ private fun FirebasePhoneButton(
     }
 }
 
-/** SMS fallback prompt. Six digits, one action, and a way out. */
 @Composable
 private fun OtpDialog(
     code: String,
@@ -432,8 +456,6 @@ private fun OtpDialog(
                 OutlinedTextField(
                     value = code,
                     onValueChange = { input ->
-                        // Digits only, capped at six — the field otherwise
-                        // accepts a paste of the whole SMS.
                         onCodeChange(input.filter { it.isDigit() }.take(6))
                     },
                     label = { Text("কোড") },
@@ -441,16 +463,20 @@ private fun OtpDialog(
                         keyboardType = KeyboardType.NumberPassword,
                         imeAction = ImeAction.Done,
                     ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { if (code.length == 6) onConfirm() },
+                    ),
                     singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.small,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = onConfirm,
                 enabled = code.length == 6,
+                shape = MaterialTheme.shapes.small,
             ) {
                 Text("যাচাই করুন")
             }
@@ -463,4 +489,3 @@ private fun OtpDialog(
         shape = MaterialTheme.shapes.large,
     )
 }
-

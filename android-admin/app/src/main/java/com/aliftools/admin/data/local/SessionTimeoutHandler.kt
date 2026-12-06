@@ -1,19 +1,16 @@
 package com.aliftools.admin.data.local
 
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
+import com.aliftools.admin.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 class SessionTimeoutHandler {
-
-    private const val SESSION_TIMEOUT_MILLIS: Long = 15 * 60 * 1000 // 15 minutes
-    private const val CHECK_INTERVAL_MILLIS: Long = 30_000 // 30 seconds
 
     private var lastActivityTime: Long = 0
     private var timeoutJob: Job? = null
@@ -49,11 +46,18 @@ class SessionTimeoutHandler {
     }
 
     private fun onSessionExpired() {
-        activity?.runOnUiThread {
-            val intent = Intent(activity, com.aliftools.admin.ui.screens.login.LoginActivity::class.java)
-            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            activity?.startActivity(intent)
-            activity?.finish()
+        val currentActivity = activity ?: return
+        currentActivity.runOnUiThread {
+            val intent = Intent(currentActivity, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            }
+            currentActivity.startActivity(intent)
+            currentActivity.finish()
         }
+    }
+
+    private companion object {
+        const val SESSION_TIMEOUT_MILLIS: Long = 15 * 60 * 1000 // 15 minutes
+        const val CHECK_INTERVAL_MILLIS: Long = 30_000 // 30 seconds
     }
 }

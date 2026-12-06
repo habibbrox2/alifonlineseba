@@ -64,13 +64,26 @@ class UsersViewModel @Inject constructor(
         block = { repository.userAction("restore", user.id) },
     )
 
-    fun createUser(username: String, phone: String, password: String, role: String, email: String) =
+    fun restoreAll() = runAction(
+        messageOf = { it.message ?: "সব ট্র্যাশ ইউজার ফিরিয়ে আনা হয়েছে" },
+        block = { repository.userAction("restore_all") },
+    )
+
+    fun createUser(
+        username: String,
+        phone: String,
+        password: String,
+        role: String,
+        email: String,
+        fullName: String = "",
+    ) =
         runAction(
             messageOf = { it.message ?: "ইউজার তৈরি হয়েছে" },
             block = {
                 repository.userAction(
                     action = "create",
                     extra = buildMap {
+                        if (fullName.isNotBlank()) put("full_name", fullName)
                         put("username", username)
                         put("phone", phone)
                         put("password", password)

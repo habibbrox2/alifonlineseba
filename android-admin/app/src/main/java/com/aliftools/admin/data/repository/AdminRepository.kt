@@ -10,6 +10,9 @@ import com.aliftools.admin.data.model.*
 import com.aliftools.admin.BuildConfig
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import javax.inject.Inject
@@ -124,11 +127,23 @@ class AdminRepository @Inject constructor(
         return safeApiCall { adminApi.users(page, query, sort, dir, trashed) }
     }
 
+    suspend fun userDetail(id: Int) = safeApiCall { adminApi.userDetail(id) }
+
+    suspend fun userEditSave(
+        id: Int,
+        fullName: String,
+        username: String,
+        phone: String,
+        email: String,
+        dateOfBirth: String,
+    ) = safeApiCall { adminApi.userEditSave(id, fullName, username, phone, email, dateOfBirth) }
+
     suspend fun userAction(action: String, id: Int? = null, extra: Map<String, String> = emptyMap()): Result<ActionResponse> {
         return safeApiCall {
             adminApi.usersAction(
                 action = action,
                 id = id,
+                fullName = extra["full_name"],
                 username = extra["username"],
                 phone = extra["phone"],
                 password = extra["password"],
@@ -142,6 +157,32 @@ class AdminRepository @Inject constructor(
 
     suspend fun orders(page: Int = 1, query: String? = null, scope: String? = null): Result<PagedResponse<AdminOrder>> {
         return safeApiCall { adminApi.orders(page, query, scope) }
+    }
+
+    suspend fun orderDetail(id: Int): Result<Map<String, Any?>> {
+        return safeApiCall { adminApi.orderDetail(id) }
+    }
+
+    suspend fun orderAction(
+        id: Int,
+        action: String,
+        status: String? = null,
+        reason: String? = null,
+        adminNote: String? = null,
+    ): Result<Map<String, Any?>> {
+        return safeApiCall { adminApi.orderAction(id, action, status, reason, adminNote) }
+    }
+
+    suspend fun orderAttach(
+        id: Int,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): Result<Map<String, Any?>> {
+        val actionBody = "attach".toRequestBody("text/plain".toMediaTypeOrNull())
+        val fileBody = bytes.toRequestBody(mimeType.toMediaTypeOrNull())
+        val part = MultipartBody.Part.createFormData("deliverable", fileName, fileBody)
+        return safeApiCall { adminApi.orderAttach(id, actionBody, part) }
     }
 
     suspend fun bulkStatus(ids: List<Int>, status: String): Result<ActionResponse> {
@@ -175,12 +216,12 @@ class AdminRepository @Inject constructor(
 
     // Staff
 
-    suspend fun staff(page: Int = 1, query: String? = null): Result<PagedResponse<User>> {
-        return safeApiCall { adminApi.staff(page, query) }
+    suspend fun staff(page: Int = 1, query: String? = null, trashed: String? = null): Result<PagedResponse<User>> {
+        return safeApiCall { adminApi.staff(page, query, trashed) }
     }
 
-    suspend fun staffAction(action: String, id: Int): Result<ActionResponse> {
-        return safeApiCall { adminApi.staffAction(action = action, id = id) }
+    suspend fun staffAction(action: String, id: Int, role: String? = null): Result<ActionResponse> {
+        return safeApiCall { adminApi.staffAction(action = action, id = id, role = role) }
     }    // Settings — GET and POST both return the flat {key: value} map that
     // SettingsRepository::all() builds, not a list of rows.
     suspend fun settings(): Result<Map<String, String>> {
@@ -228,25 +269,6 @@ class AdminRepository @Inject constructor(
     suspend fun devices(): Result<List<Device>> {
         return safeApiCall { adminApi.devices() }
             .map { it.devices }
-    }
-
-    // Recharge receipt — raw file stream (PDF/image), not the JSON envelope.
-    suspend fun rechargeReceipt(id: Int): Result<ResponseBody> {
-        return try {
-            val res = adminApi.rechargeReceipt(id)
-            if (res.isSuccessful && res.body() != null) {
-                Result.success(res.body()!!)
-            } else {
-                val code = res.code()
-                val msg = res.body()?.message ?: "HTTP $code"
-                if (code == 401) {
-                    runBlocking { tokenStorage.clearTokens() }
-                }
-                Result.failure(HttpException(code, msg))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
     }
 
     // App version
@@ -300,18 +322,52 @@ class AdminRepository @Inject constructor(
     }
 
     // Ledger
-    suspend fun ledger(page: Int = 1, scope: String? = null, query: String? = null): Result<Map<String, Any?>> {
-        return safeApiCall { adminApi.ledger(page, scope, query) }
+    suspend fun ledger(
+        page: Int = 1,
+        scope: String? = null,
+        type: String? = null,
+        query: String? = null,
+    ): Result<Map<String, Any?>> {
+        return safeApiCall { adminApi.ledger(page, scope, type, query) }
+    }
+
+    suspend fun ledgerWithdrawRequest(
+        amount: String,
+        method: String,
+        accountDetails: String,
+        note: String? = null,
+    ): Result<ActionResponse> {
+        return safeApiCall { adminApi.ledgerWithdrawRequest(amount, method, accountDetails, note) }
     }
 
     // Referrals
-    suspend fun referrals(page: Int = 1): Result<Map<String, Any?>> {
-        return safeApiCall { adminApi.referrals(page) }
+    suspend fun referrals(
+        page: Int = 1,
+        status: String? = null,
+        query: String? = null,
+    ): Result<Map<String, Any?>> {
+        return safeApiCall { adminApi.referrals(page, status, query) }
+    }
+
+    suspend fun referralsAction(
+        action: String,
+        referralId: Int,
+        adminNote: String? = null,
+        reason: String? = null,
+    ): Result<ActionResponse> {
+        return safeApiCall { adminApi.referralsAction(action, referralId, adminNote, reason) }
     }
 
     // Role hierarchy
     suspend fun roleHierarchy(): Result<Map<String, Any?>> {
         return safeApiCall { adminApi.roleHierarchy() }
+    }
+
+    suspend fun roleHierarchyAction(
+        action: String,
+        ranks: Map<String, String> = emptyMap(),
+    ): Result<Map<String, Any?>> {
+        return safeApiCall { adminApi.roleHierarchyAction(action, ranks) }
     }
 
     // Permissions matrix
@@ -351,7 +407,7 @@ class AdminRepository @Inject constructor(
                     ?: Result.failure(Exception("রিসিপ্ট ফাইল পাওয়া যায়নি"))
             } else {
                 val code = res.code()
-                val msg = res.body()?.string() ?: "HTTP $code"
+                val msg = "HTTP $code"
                 if (code == 401) {
                     runBlocking { tokenStorage.clearTokens() }
                 }

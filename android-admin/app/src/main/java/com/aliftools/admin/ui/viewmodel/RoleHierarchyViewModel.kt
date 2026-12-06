@@ -1,8 +1,8 @@
 package com.aliftools.admin.ui.viewmodel
 
+import androidx.lifecycle.viewModelScope
 import com.aliftools.admin.data.repository.AdminRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,8 +29,26 @@ class RoleHierarchyViewModel @Inject constructor(
             _loading.value = true
             repo.roleHierarchy()
                 .onSuccess { _data.value = it }
-                .onFailure { err -> showSnack(err.message ?: "লোড ব্যfford হয়েছে") }
+                .onFailure { err -> showSnack(err.message ?: "লোড ব্যর্থ হয়েছে") }
             _loading.value = false
         }
+    }
+
+    fun saveRanks(ranks: Map<String, String>) {
+        runAction(
+            refreshList = false,
+            messageOf = { it["message"]?.toString() ?: "রোল র‍্যাঙ্ক সংরক্ষণ হয়েছে" },
+            block = { repo.roleHierarchyAction("save_ranks", ranks) },
+            onSuccess = { _data.value = it },
+        )
+    }
+
+    fun resetRanks() {
+        runAction(
+            refreshList = false,
+            messageOf = { it["message"]?.toString() ?: "ডিফল্ট র‍্যাঙ্ক ফিরিয়ে আনা হয়েছে" },
+            block = { repo.roleHierarchyAction("reset") },
+            onSuccess = { _data.value = it },
+        )
     }
 }

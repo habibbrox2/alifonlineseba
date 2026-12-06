@@ -1,25 +1,38 @@
 package com.aliftools.admin.ui.screens.settings
 
+import androidx.biometric.BiometricManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,14 +43,105 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.aliftools.admin.ui.components.AdminCard
 import com.aliftools.admin.ui.components.AdminScaffold
+import com.aliftools.admin.ui.components.ConfirmActionDialog
+import com.aliftools.admin.ui.components.EmptyStateView
+import com.aliftools.admin.ui.components.ErrorStateView
+import com.aliftools.admin.ui.components.ListSkeleton
+import com.aliftools.admin.ui.components.SectionLabel
 import com.aliftools.admin.ui.viewmodel.SettingsViewModel
 import com.aliftools.admin.util.BiometricHelper
-import androidx.biometric.BiometricManager
+
+private val BOOLEAN_KEYS = setOf(
+    "topup_receipt_required",
+    "notice_enabled",
+    "referral_enabled",
+    "order_window_enabled",
+    "maintenance_enabled",
+)
+
+private val MULTILINE_KEYS = setOf(
+    "footer_note",
+    "topup_note",
+    "notice_body",
+    "referral_terms",
+    "maintenance_message",
+    "maintenance_schedule_message",
+)
+
+private val NUMERIC_KEYS = setOf(
+    "topup_min_amount",
+    "topup_max_amount",
+    "referrer_bonus_amount",
+    "referee_bonus_amount",
+    "referral_required_recharges",
+    "referral_min_qualifying_recharge",
+    "referral_min_first_recharge",
+)
+
+private data class SettingsSection(
+    val title: String,
+    val keys: List<String>,
+)
+
+private val SECTIONS = listOf(
+    SettingsSection(
+        title = "সাধারণ ও যোগাযোগ",
+        keys = listOf("site_tagline", "contact_email", "contact_phone", "footer_note", "footer_updated_at"),
+    ),
+    SettingsSection(
+        title = "সোশ্যাল ও সাপোর্ট লিংক",
+        keys = listOf("facebook_url", "youtube_url", "whatsapp_url", "telegram_url"),
+    ),
+    SettingsSection(
+        title = "টপআপ ও ওয়ালেট",
+        keys = listOf(
+            "topup_receipt_required",
+            "topup_min_amount",
+            "topup_max_amount",
+            "topup_quick_amounts",
+            "topup_offer_text",
+            "topup_note",
+            "wallet_bkash",
+            "wallet_nagad",
+            "wallet_rocket",
+        ),
+    ),
+    SettingsSection(
+        title = "রেফারেল ও অর্ডার সময়সূচি",
+        keys = listOf(
+            "referral_enabled",
+            "referrer_bonus_amount",
+            "referee_bonus_amount",
+            "referral_required_recharges",
+            "referral_min_qualifying_recharge",
+            "referral_min_first_recharge",
+            "referral_terms",
+            "order_window_enabled",
+            "order_window_start",
+            "order_window_end",
+        ),
+    ),
+    SettingsSection(
+        title = "নোটিশ ও মেইনটেন্যান্স",
+        keys = listOf(
+            "notice_enabled",
+            "notice_title",
+            "notice_body",
+            "maintenance_enabled",
+            "maintenance_message",
+            "maintenance_schedule_start",
+            "maintenance_schedule_end",
+            "maintenance_schedule_message",
+        ),
+    ),
+)
 
 @Composable
 fun SettingsScreen(
@@ -48,6 +152,8 @@ fun SettingsScreen(
     val busy by viewModel.busy.collectAsState()
     val snack by viewModel.snack.collectAsState()
     var showConfirm by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+
     val context = LocalContext.current
     val biometric = remember { BiometricHelper(context.applicationContext) }
 
@@ -65,101 +171,170 @@ fun SettingsScreen(
         }
     }
 
+    fun triggerSave() {
+        val loaded = uiState as? SettingsViewModel.UiState.Loaded
+        val hasSensitive = loaded?.values?.keys?.any { isSensitiveKey(it) } == true
+        if (hasSensitive) showConfirm = true else requestSave()
+    }
+
     AdminScaffold(
         title = "সেটিংস",
+        subtitle = "সুপারঅ্যাডমিন কনফিগারেশন",
         onBack = onBack,
         snack = snack,
         onSnackShown = viewModel::clearSnack,
         actions = {
             IconButton(
-                onClick = {
-                    val loaded = uiState as? SettingsViewModel.UiState.Loaded
-                    val hasSensitive = loaded?.values?.keys?.any { isSensitiveKey(it) } == true
-                    if (hasSensitive) showConfirm = true else requestSave()
-                },
-                enabled = !busy && uiState is SettingsViewModel.UiState.Loaded
+                onClick = viewModel::load,
+                enabled = !busy && uiState !is SettingsViewModel.UiState.Loading,
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = "রিফ্রেশ")
+            }
+            IconButton(
+                onClick = ::triggerSave,
+                enabled = !busy && uiState is SettingsViewModel.UiState.Loaded,
             ) {
                 Icon(Icons.Default.Save, contentDescription = "সংরক্ষণ")
             }
         },
-    ) { padding ->
-        when (val state = uiState) {
-            is SettingsViewModel.UiState.Loading -> {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
-
-            is SettingsViewModel.UiState.Error -> {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = state.message,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Button(onClick = viewModel::load, modifier = Modifier.padding(top = 12.dp)) {
-                        Text("পুনরায় চেষ্টা করুন")
+        bottomBar = {
+            if (uiState is SettingsViewModel.UiState.Loaded) {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    Column {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Button(
+                            onClick = ::triggerSave,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .height(48.dp),
+                            enabled = !busy,
+                            shape = MaterialTheme.shapes.small,
+                        ) {
+                            if (busy) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("সংরক্ষণ হচ্ছে...")
+                            } else {
+                                Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("পরিবর্তন সংরক্ষণ করুন")
+                            }
+                        }
                     }
                 }
             }
+        },
+    ) { padding ->
+        when (val state = uiState) {
+            is SettingsViewModel.UiState.Loading -> ListSkeleton(
+                count = 6,
+                modifier = Modifier.padding(padding),
+            )
+
+            is SettingsViewModel.UiState.Error -> ErrorStateView(
+                message = state.message,
+                onRetry = viewModel::load,
+                modifier = Modifier.padding(padding),
+            )
 
             is SettingsViewModel.UiState.Loaded -> {
+                val allValues = state.values
+                val knownKeys = SECTIONS.flatMap { it.keys }.toSet()
+                val extraKeys = allValues.keys.filter { it !in knownKeys }.sorted()
+                val grouped = buildList {
+                    SECTIONS.forEach { section ->
+                        val matching = section.keys.filter { key ->
+                            key in allValues && (search.isBlank() ||
+                                key.contains(search, ignoreCase = true) ||
+                                prettyKey(key).contains(search, ignoreCase = true))
+                        }
+                        if (matching.isNotEmpty()) add(section.title to matching)
+                    }
+                    val matchingExtra = extraKeys.filter { key ->
+                        search.isBlank() ||
+                            key.contains(search, ignoreCase = true) ||
+                            prettyKey(key).contains(search, ignoreCase = true)
+                    }
+                    if (matchingExtra.isNotEmpty()) add("অন্যান্য সেটিংস" to matchingExtra)
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(padding),
                 ) {
-                    Text(
-                        text = "সুপারঅ্যাডমিন সেটিংস",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = "প্রতিটি ঘর ব্যাকএন্ডের কী অনুযায়ী — নতুন কী অ্যাপ আপডেট ছাড়াই এখানে দেখা যাবে।",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     if (busy) {
-                        androidx.compose.material3.LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
-                    state.values.toSortedMap().forEach { (key, value) ->
+
+                    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
-                            value = value,
-                            onValueChange = { viewModel.onValueChange(key, it) },
-                            label = { Text(prettyKey(key)) },
-                            modifier = Modifier.fillMaxWidth(),
+                            value = search,
+                            onValueChange = { search = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            placeholder = { Text("সেটিংস খুঁজুন…") },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (search.isNotEmpty()) {
+                                    IconButton(onClick = { search = "" }) {
+                                        Icon(Icons.Default.Close, contentDescription = "মুছুন")
+                                    }
+                                }
+                            },
                             singleLine = true,
-                            enabled = !busy,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                            ),
                         )
                     }
-                    Button(
-                        onClick = {
-                            val loaded = uiState as? SettingsViewModel.UiState.Loaded
-                            val hasSensitive = loaded?.values?.keys?.any { isSensitiveKey(it) } == true
-                            if (hasSensitive) showConfirm = true else requestSave()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !busy,
-                    ) {
-                        if (busy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Text("সংরক্ষণ করুন")
+
+                    if (grouped.isEmpty()) {
+                        EmptyStateView(
+                            title = "কোনো সেটিংস পাওয়া যায়নি",
+                            subtitle = "অন্য কীওয়ার্ড দিয়ে খুঁজে দেখুন।",
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            grouped.forEach { (sectionTitle, keys) ->
+                                item(key = "section-$sectionTitle") {
+                                    SectionLabel(sectionTitle)
+                                    Spacer(Modifier.height(6.dp))
+                                    AdminCard {
+                                        Column(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            keys.forEachIndexed { idx, key ->
+                                                val value = allValues[key].orEmpty()
+                                                SettingField(
+                                                    settingKey = key,
+                                                    value = value,
+                                                    sensitive = isSensitiveKey(key),
+                                                    enabled = !busy,
+                                                    onChange = { viewModel.onValueChange(key, it) },
+                                                )
+                                                if (idx < keys.lastIndex && key in BOOLEAN_KEYS) {
+                                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -168,23 +343,101 @@ fun SettingsScreen(
     }
 
     if (showConfirm) {
-        AlertDialog(
-            onDismissRequest = { showConfirm = false },
-            title = { Text("নিশ্চিত করুন") },
-            text = { Text("সংবেদনশীল সেটিংস পরিবর্তন করছেন। আপনি কি নিশ্চিত যে এগুলো সঠিক?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showConfirm = false
-                    requestSave()
-                }) { Text("সংরক্ষণ করুন") }
+        ConfirmActionDialog(
+            title = "সেটিংস সংরক্ষণ করবেন?",
+            message = "সংবেদনশীল সেটিংস পরিবর্তন হতে পারে। আপনি কি নিশ্চিত যে মানগুলো সঠিক?",
+            confirmLabel = "সংরক্ষণ করুন",
+            onConfirm = {
+                showConfirm = false
+                requestSave()
             },
-            dismissButton = {
-                TextButton(onClick = { showConfirm = false }) { Text("বাতিল") }
-            }
+            onDismiss = { showConfirm = false },
         )
     }
 }
 
-/** `topup_min_amount` -> `Topup min amount`, so the raw key stays readable. */
+@Composable
+private fun SettingField(
+    settingKey: String,
+    value: String,
+    sensitive: Boolean,
+    enabled: Boolean,
+    onChange: (String) -> Unit,
+) {
+    if (settingKey in BOOLEAN_KEYS) {
+        val checked = value == "1" || value.equals("true", ignoreCase = true)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                    text = prettyKey(settingKey),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = settingKey,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = { onChange(if (it) "1" else "0") },
+                enabled = enabled,
+            )
+        }
+        return
+    }
+
+    var revealSensitive by remember(settingKey) { mutableStateOf(false) }
+    val multiline = settingKey in MULTILINE_KEYS
+    val keyboardType = when {
+        settingKey in NUMERIC_KEYS -> KeyboardType.Decimal
+        settingKey.contains("email") -> KeyboardType.Email
+        settingKey.contains("phone") || settingKey.startsWith("wallet_") -> KeyboardType.Phone
+        settingKey.endsWith("_url") -> KeyboardType.Uri
+        sensitive -> KeyboardType.Password
+        else -> KeyboardType.Text
+    }
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(prettyKey(settingKey)) },
+        supportingText = {
+            Text(
+                text = settingKey,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = !multiline,
+        minLines = if (multiline) 2 else 1,
+        maxLines = if (multiline) 4 else 1,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.small,
+        visualTransformation = if (sensitive && !revealSensitive) {
+            PasswordVisualTransformation()
+        } else {
+            VisualTransformation.None
+        },
+        trailingIcon = if (sensitive) {
+            {
+                IconButton(onClick = { revealSensitive = !revealSensitive }) {
+                    Icon(
+                        imageVector = if (revealSensitive) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = if (revealSensitive) "লুকান" else "দেখুন",
+                    )
+                }
+            }
+        } else {
+            null
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+    )
+}
+
 private fun prettyKey(key: String): String =
     key.replace('_', ' ').replaceFirstChar { it.uppercaseChar() }

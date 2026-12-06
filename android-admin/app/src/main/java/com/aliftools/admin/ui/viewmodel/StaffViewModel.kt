@@ -9,11 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 
-/**
- * Staff roster — a superadmin-only read view over /api/admin/staff.
- * Role changes happen through the users endpoint on the Users screen, so
- * this list stays deliberately action-free.
- */
 @HiltViewModel
 class StaffViewModel @Inject constructor(
     private val repository: AdminRepository,
@@ -24,13 +19,27 @@ class StaffViewModel @Inject constructor(
     val temporaryPassword: StateFlow<String?> = _temporaryPassword.asStateFlow()
 
     override suspend fun fetch(page: Int, query: String, filter: String): Result<PagedResponse<User>> =
-        repository.staff(page = page, query = query.ifBlank { null })
+        repository.staff(
+            page = page,
+            query = query.ifBlank { null },
+            trashed = filter.ifBlank { null },
+        )
 
     fun resetPassword(user: User) = runAction(
         refreshList = false,
         messageOf = { it.message ?: "পাসওয়ার্ড রিসেট হয়েছে" },
         block = { repository.staffAction("reset", user.id) },
         onSuccess = { _temporaryPassword.value = it.temporaryPassword },
+    )
+
+    fun toggleStatus(user: User) = runAction(
+        messageOf = { it.message ?: "স্টাফ স্ট্যাটাস আপডেট হয়েছে" },
+        block = { repository.staffAction("toggle", user.id) },
+    )
+
+    fun changeRole(user: User, role: String) = runAction(
+        messageOf = { it.message ?: "স্টাফ রোল আপডেট হয়েছে" },
+        block = { repository.staffAction("role", user.id, role = role) },
     )
 
     fun dismissTemporaryPassword() {

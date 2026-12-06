@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
@@ -17,31 +16,37 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.aliftools.admin.data.repository.AdminRepository
+import com.aliftools.admin.ui.components.AdminTab
 import com.aliftools.admin.ui.navigation.Screen
-import com.aliftools.admin.ui.theme.AlifAdminTheme
+import com.aliftools.admin.ui.screens.categories.CategoriesScreen
 import com.aliftools.admin.ui.screens.dashboard.DashboardScreen
-import com.aliftools.admin.ui.screens.logs.LogsScreen
+import com.aliftools.admin.ui.screens.ledger.LedgerScreen
 import com.aliftools.admin.ui.screens.login.LoginScreen
+import com.aliftools.admin.ui.screens.logs.LogsScreen
 import com.aliftools.admin.ui.screens.notifications.NotificationsScreen
+import com.aliftools.admin.ui.screens.orders.OrderDetailScreen
 import com.aliftools.admin.ui.screens.orders.OrdersScreen
+import com.aliftools.admin.ui.screens.permissions.PermissionsMatrixScreen
 import com.aliftools.admin.ui.screens.recharges.ReceiptScreen
 import com.aliftools.admin.ui.screens.recharges.RechargesScreen
+import com.aliftools.admin.ui.screens.referrals.ReferralsScreen
+import com.aliftools.admin.ui.screens.rolehierarchy.RoleHierarchyScreen
+import com.aliftools.admin.ui.screens.services.ServicesScreen
 import com.aliftools.admin.ui.screens.settings.SettingsScreen
 import com.aliftools.admin.ui.screens.splash.SplashScreen
 import com.aliftools.admin.ui.screens.staff.StaffScreen
+import com.aliftools.admin.ui.screens.users.UserEditScreen
 import com.aliftools.admin.ui.screens.users.UsersScreen
 import com.aliftools.admin.ui.screens.withdraws.WithdrawsScreen
-import com.aliftools.admin.ui.screens.categories.CategoriesScreen
-import com.aliftools.admin.ui.screens.services.ServicesScreen
-import com.aliftools.admin.ui.screens.ledger.LedgerScreen
-import com.aliftools.admin.ui.screens.referrals.ReferralsScreen
-import com.aliftools.admin.ui.screens.rolehierarchy.RoleHierarchyScreen
-import com.aliftools.admin.ui.screens.permissions.PermissionsMatrixScreen
+import com.aliftools.admin.ui.theme.AlifAdminTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -53,6 +58,8 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var repository: AdminRepository
 
+    private var pendingIntentRoute by mutableStateOf<String?>(null)
+
     /** Must be registered before the activity starts, hence a property. */
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -62,49 +69,57 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestNotificationPermissionIfNeeded()
+        pendingIntentRoute = intentRoute(intent)
+
         setContent {
             AlifAdminTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val navController = rememberNavController()
-                    // Where a tapped notification wants to go, if it said so.
-                    var deepLink by remember { mutableStateOf(intentRoute(intent)) }
+                    var splashReady by remember { mutableStateOf(false) }
+
+                    fun navigateToTab(tab: AdminTab) {
+                        val route = when (tab) {
+                            AdminTab.Dashboard -> Screen.Dashboard.route
+                            AdminTab.Orders -> Screen.Orders.route
+                            AdminTab.Recharges -> Screen.Recharges.route
+                            AdminTab.Users -> Screen.Users.route
+                        }
+                        navController.navigate(route) {
+                            popUpTo(Screen.Dashboard.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+
+                    LaunchedEffect(splashReady, pendingIntentRoute) {
+                        val route = pendingIntentRoute
+                        if (splashReady && route != null) {
+                            pendingIntentRoute = null
+                            navController.navigate(route) {
+                                launchSingleTop = true
+                            }
+                        }
+                    }
 
                     NavHost(navController = navController, startDestination = Screen.Splash.route) {
                         composable(Screen.Splash.route) {
                             var target by remember { mutableStateOf<String?>(null) }
 
                             SplashScreen()
-                            // One effect owns every first navigation: the
-                            // stored token decides Login vs Dashboard, and a
-                            // notification's route (if any) rides on top of
-                            // Dashboard. Splitting this across effects would
-                            // race the splash against the deep link.
                             LaunchedEffect(Unit) {
-                                val pending = deepLink
-                                deepLink = null
                                 val token = repository.accessTokenFlow().first()
                                 val authed = !token.isNullOrBlank()
-                                target = when {
-                                    !authed -> Screen.Login.route
-                                    else -> Screen.Dashboard.route
-                                }
-                                if (pending != null && authed) {
-                                    // Remember where to go after Dashboard lands.
-                                    target = Screen.Dashboard.route
-                                    deepLink = pending
-                                }
+                                target = if (authed) Screen.Dashboard.route else Screen.Login.route
                             }
                             LaunchedEffect(target) {
                                 target?.let { route ->
                                     navController.navigate(route) {
                                         popUpTo(Screen.Splash.route) { inclusive = true }
                                     }
-                                    // Navigate again once the dashboard is the
-                                    // current destination.
-                                    val pending = deepLink
-                                    if (pending != null) {
-                                        deepLink = null
-                                        navController.navigate(pending)
+                                    if (route == Screen.Dashboard.route) {
+                                        splashReady = true
+                                    } else {
+                                        pendingIntentRoute = null
                                     }
                                 }
                             }
@@ -116,15 +131,16 @@ class MainActivity : FragmentActivity() {
                                     navController.navigate(Screen.Dashboard.route) {
                                         popUpTo(Screen.Login.route) { inclusive = true }
                                     }
-                                }
+                                    splashReady = true
+                                },
                             )
                         }
 
                         composable(Screen.Dashboard.route) {
                             DashboardScreen(
-                                onNavigateToUsers = { navController.navigate(Screen.Users.route) },
-                                onNavigateToOrders = { navController.navigate(Screen.Orders.route) },
-                                onNavigateToRecharges = { navController.navigate(Screen.Recharges.route) },
+                                onNavigateToUsers = { navigateToTab(AdminTab.Users) },
+                                onNavigateToOrders = { navigateToTab(AdminTab.Orders) },
+                                onNavigateToRecharges = { navigateToTab(AdminTab.Recharges) },
                                 onNavigateToWithdraws = { navController.navigate(Screen.Withdraws.route) },
                                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                                 onNavigateToLogs = { navController.navigate(Screen.Logs.route) },
@@ -137,18 +153,55 @@ class MainActivity : FragmentActivity() {
                                 onNavigateToRoleHierarchy = { navController.navigate(Screen.RoleHierarchy.route) },
                                 onNavigateToPermissionsMatrix = { navController.navigate(Screen.PermissionsMatrix.route) },
                                 onLoggedOut = {
+                                    splashReady = false
                                     navController.navigate(Screen.Login.route) {
-                                        popUpTo(Screen.Dashboard.route) { inclusive = true }
+                                        popUpTo(0) { inclusive = true }
                                     }
-                                }
+                                },
                             )
                         }
 
                         composable(Screen.Users.route) {
-                            UsersScreen(onBack = { navController.popBackStack() })
+                            UsersScreen(
+                                onBack = { navController.popBackStack() },
+                                onEditUser = { userId ->
+                                    navController.navigate(Screen.UserEdit(userId).route)
+                                },
+                                onSelectTab = ::navigateToTab,
+                            )
+                        }
+                        composable(
+                            route = Screen.UserEdit.ROUTE_PATTERN,
+                            arguments = listOf(
+                                navArgument(Screen.UserEdit.ARG_USER_ID) { type = NavType.IntType },
+                            ),
+                        ) { backStackEntry ->
+                            val userId = backStackEntry.arguments?.getInt(Screen.UserEdit.ARG_USER_ID) ?: 0
+                            UserEditScreen(
+                                userId = userId,
+                                onBack = { navController.popBackStack() },
+                            )
                         }
                         composable(Screen.Orders.route) {
-                            OrdersScreen(onBack = { navController.popBackStack() })
+                            OrdersScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenOrder = { orderId ->
+                                    navController.navigate(Screen.OrderDetail(orderId).route)
+                                },
+                                onSelectTab = ::navigateToTab,
+                            )
+                        }
+                        composable(
+                            route = Screen.OrderDetail.ROUTE_PATTERN,
+                            arguments = listOf(
+                                navArgument(Screen.OrderDetail.ARG_ORDER_ID) { type = NavType.IntType },
+                            ),
+                        ) { backStackEntry ->
+                            val orderId = backStackEntry.arguments?.getInt(Screen.OrderDetail.ARG_ORDER_ID) ?: 0
+                            OrderDetailScreen(
+                                orderId = orderId,
+                                onBack = { navController.popBackStack() },
+                            )
                         }
                         composable(Screen.Recharges.route) {
                             RechargesScreen(
@@ -158,6 +211,7 @@ class MainActivity : FragmentActivity() {
                                         popUpTo(Screen.Recharges.route) { inclusive = false }
                                     }
                                 },
+                                onSelectTab = ::navigateToTab,
                             )
                         }
                         composable(Screen.Withdraws.route) {
@@ -168,6 +222,9 @@ class MainActivity : FragmentActivity() {
                         }
                         composable(Screen.Logs.route) {
                             LogsScreen(onBack = { navController.popBackStack() })
+                        }
+                        composable(Screen.Notifications.route) {
+                            NotificationsScreen(onBack = { navController.popBackStack() })
                         }
                         composable(Screen.Staff.route) {
                             StaffScreen(onBack = { navController.popBackStack() })
@@ -190,10 +247,13 @@ class MainActivity : FragmentActivity() {
                         composable(Screen.PermissionsMatrix.route) {
                             PermissionsMatrixScreen(onBack = { navController.popBackStack() })
                         }
-                        composable(Screen.Receipt.route) { backStackEntry ->
-                            val rechargeId = (backStackEntry.arguments?.getInt("rechargeId")
-                                ?: backStackEntry.toRoute().substringAfterLast("/").toIntOrNull()
-                                ?: 0)
+                        composable(
+                            route = Screen.Receipt.ROUTE_PATTERN,
+                            arguments = listOf(
+                                navArgument(Screen.Receipt.ARG_RECHARGE_ID) { type = NavType.IntType },
+                            ),
+                        ) { backStackEntry ->
+                            val rechargeId = backStackEntry.arguments?.getInt(Screen.Receipt.ARG_RECHARGE_ID) ?: 0
                             ReceiptScreen(
                                 rechargeId = rechargeId,
                                 onBack = { navController.popBackStack() },
@@ -203,6 +263,12 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intentRoute(intent)?.let { pendingIntentRoute = it }
     }
 
     /** Android 13+ needs the runtime grant or notify() is silently dropped */
@@ -215,14 +281,6 @@ class MainActivity : FragmentActivity() {
         if (!granted) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-    }
-
-    override fun onPause() {
-        super.onPause()
     }
 
     companion object {
@@ -246,4 +304,4 @@ class MainActivity : FragmentActivity() {
         private fun intentRoute(intent: Intent?): String? =
             intent?.getStringExtra(EXTRA_ROUTE)?.takeIf { it in NAVIGABLE }
     }
-}
+}

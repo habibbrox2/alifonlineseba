@@ -39,6 +39,7 @@ data class User(
     val balance: String,
     val status: String? = null,
     @SerializedName("full_name") val fullName: String? = null,
+    @SerializedName("date_of_birth") val dateOfBirth: String? = null,
     @SerializedName("deleted_at") val deletedAt: String? = null
 )
 
