@@ -85,6 +85,52 @@ private val NUMERIC_KEYS = setOf(
     "referral_min_first_recharge",
 )
 
+/** Values written by the system, not by an operator: shown, never edited. */
+private val READONLY_KEYS = setOf("footer_updated_at")
+
+/**
+ * Bengali labels for the keys the backend ships today. Unknown keys fall back
+ * to the raw key so a new backend setting still renders without an app release.
+ */
+private val KEY_LABELS = mapOf(
+    "site_tagline" to "সাইট ট্যাগলাইন",
+    "contact_email" to "যোগাযোগ ইমেইল",
+    "contact_phone" to "যোগাযোগ ফোন",
+    "footer_note" to "ফুটার নোট",
+    "footer_updated_at" to "ফুটার সর্বশেষ হালনাগাদ",
+    "facebook_url" to "ফেসবুক লিংক",
+    "youtube_url" to "ইউটিউব লিংক",
+    "whatsapp_url" to "হোয়াটসঅ্যাপ লিংক",
+    "telegram_url" to "টেলিগ্রাম লিংক",
+    "topup_receipt_required" to "টপআপে রসিদ আবশ্যক",
+    "topup_min_amount" to "সর্বনিম্ন টপআপ",
+    "topup_max_amount" to "সর্বোচ্চ টপআপ",
+    "topup_quick_amounts" to "দ্রুত টপআপ পরিমাণসমূহ",
+    "topup_offer_text" to "টপআপ অফার টেক্সট",
+    "topup_note" to "টপআপ নোট",
+    "wallet_bkash" to "বিকাশ নম্বর",
+    "wallet_nagad" to "নগদ নম্বর",
+    "wallet_rocket" to "রকেট নম্বর",
+    "referral_enabled" to "রেফারেল সক্রিয়",
+    "referrer_bonus_amount" to "রেফারার বোনাস",
+    "referee_bonus_amount" to "রেফারি বোনাস",
+    "referral_required_recharges" to "প্রয়োজনীয় রিচার্জ সংখ্যা",
+    "referral_min_qualifying_recharge" to "যোগ্য রিচার্জের সর্বনিম্ন পরিমাণ",
+    "referral_min_first_recharge" to "প্রথম রিচার্জের সর্বনিম্ন পরিমাণ",
+    "referral_terms" to "রেফারেল শর্তাবলি",
+    "order_window_enabled" to "অর্ডার সময়সূচি সক্রিয়",
+    "order_window_start" to "অর্ডার শুরুর সময়",
+    "order_window_end" to "অর্ডার শেষের সময়",
+    "notice_enabled" to "নোটিশ সক্রিয়",
+    "notice_title" to "নোটিশ শিরোনাম",
+    "notice_body" to "নোটিশ বিবরণ",
+    "maintenance_enabled" to "মেইনটেন্যান্স সক্রিয়",
+    "maintenance_message" to "মেইনটেন্যান্স বার্তা",
+    "maintenance_schedule_start" to "মেইনটেন্যান্স শুরু",
+    "maintenance_schedule_end" to "মেইনটেন্যান্স শেষ",
+    "maintenance_schedule_message" to "মেইনটেন্যান্স সময়সূচি বার্তা",
+)
+
 private data class SettingsSection(
     val title: String,
     val keys: List<String>,
@@ -152,7 +198,11 @@ fun SettingsScreen(
     val busy by viewModel.busy.collectAsState()
     val snack by viewModel.snack.collectAsState()
     var showConfirm by remember { mutableStateOf(false) }
+    var showLeaveConfirm by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
+
+    val loaded = uiState as? SettingsViewModel.UiState.Loaded
+    val dirtyKeys = loaded?.dirtyKeys.orEmpty()
 
     val context = LocalContext.current
     val biometric = remember { BiometricHelper(context.applicationContext) }
@@ -172,15 +222,23 @@ fun SettingsScreen(
     }
 
     fun triggerSave() {
-        val loaded = uiState as? SettingsViewModel.UiState.Loaded
-        val hasSensitive = loaded?.values?.keys?.any { isSensitiveKey(it) } == true
-        if (hasSensitive) showConfirm = true else requestSave()
+        val pending = loaded ?: return
+        if (pending.dirtyKeys.isEmpty()) return
+        if (pending.dirtyKeys.any(::isSensitiveKey)) showConfirm = true else requestSave()
+    }
+
+    fun requestBack() {
+        if (dirtyKeys.isNotEmpty()) showLeaveConfirm = true else onBack()
     }
 
     AdminScaffold(
         title = "সেটিংস",
-        subtitle = "সুপারঅ্যাডমিন কনফিগারেশন",
-        onBack = onBack,
+        subtitle = if (dirtyKeys.isNotEmpty()) {
+            "${dirtyKeys.size} টি অসংরক্ষিত পরিবর্তন"
+        } else {
+            "সুপারঅ্যাডমিন কনফিগারেশন"
+        },
+        onBack = ::requestBack,
         snack = snack,
         onSnackShown = viewModel::clearSnack,
         actions = {
@@ -192,7 +250,7 @@ fun SettingsScreen(
             }
             IconButton(
                 onClick = ::triggerSave,
-                enabled = !busy && uiState is SettingsViewModel.UiState.Loaded,
+                enabled = !busy && dirtyKeys.isNotEmpty(),
             ) {
                 Icon(Icons.Default.Save, contentDescription = "সংরক্ষণ")
             }
@@ -208,7 +266,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
                                 .height(48.dp),
-                            enabled = !busy,
+                            enabled = !busy && dirtyKeys.isNotEmpty(),
                             shape = MaterialTheme.shapes.small,
                         ) {
                             if (busy) {
@@ -222,7 +280,10 @@ fun SettingsScreen(
                             } else {
                                 Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("পরিবর্তন সংরক্ষণ করুন")
+                                Text(
+                                    if (dirtyKeys.isEmpty()) "সব পরিবর্তন সংরক্ষিত"
+                                    else "পরিবর্তন সংরক্ষণ করুন (${dirtyKeys.size})",
+                                )
                             }
                         }
                     }
@@ -251,14 +312,14 @@ fun SettingsScreen(
                         val matching = section.keys.filter { key ->
                             key in allValues && (search.isBlank() ||
                                 key.contains(search, ignoreCase = true) ||
-                                prettyKey(key).contains(search, ignoreCase = true))
+                                labelOf(key).contains(search, ignoreCase = true))
                         }
                         if (matching.isNotEmpty()) add(section.title to matching)
                     }
                     val matchingExtra = extraKeys.filter { key ->
                         search.isBlank() ||
                             key.contains(search, ignoreCase = true) ||
-                            prettyKey(key).contains(search, ignoreCase = true)
+                            labelOf(key).contains(search, ignoreCase = true)
                     }
                     if (matchingExtra.isNotEmpty()) add("অন্যান্য সেটিংস" to matchingExtra)
                 }
@@ -354,6 +415,20 @@ fun SettingsScreen(
             onDismiss = { showConfirm = false },
         )
     }
+
+    if (showLeaveConfirm) {
+        ConfirmActionDialog(
+            title = "অসংরক্ষিত পরিবর্তন",
+            message = "${dirtyKeys.size} টি পরিবর্তন এখনও সংরক্ষণ করা হয়নি। বেরিয়ে গেলে সেগুলো হারিয়ে যাবে।",
+            confirmLabel = "হারিয়ে যেতে দিন",
+            destructive = true,
+            onConfirm = {
+                showLeaveConfirm = false
+                onBack()
+            },
+            onDismiss = { showLeaveConfirm = false },
+        )
+    }
 }
 
 @Composable
@@ -364,6 +439,33 @@ private fun SettingField(
     enabled: Boolean,
     onChange: (String) -> Unit,
 ) {
+    if (settingKey in READONLY_KEYS) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+            ) {
+                Text(labelOf(settingKey), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = settingKey,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = value.ifBlank { "-" },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+
     if (settingKey in BOOLEAN_KEYS) {
         val checked = value == "1" || value.equals("true", ignoreCase = true)
         Row(
@@ -373,7 +475,7 @@ private fun SettingField(
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
-                    text = prettyKey(settingKey),
+                    text = labelOf(settingKey),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
@@ -405,7 +507,7 @@ private fun SettingField(
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
-        label = { Text(prettyKey(settingKey)) },
+        label = { Text(labelOf(settingKey)) },
         supportingText = {
             Text(
                 text = settingKey,
@@ -441,3 +543,6 @@ private fun SettingField(
 
 private fun prettyKey(key: String): String =
     key.replace('_', ' ').replaceFirstChar { it.uppercaseChar() }
+
+/** Bengali label when known, the humanised key otherwise. */
+private fun labelOf(key: String): String = KEY_LABELS[key] ?: prettyKey(key)

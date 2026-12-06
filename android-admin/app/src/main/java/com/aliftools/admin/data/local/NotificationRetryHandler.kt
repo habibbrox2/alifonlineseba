@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.aliftools.admin.data.repository.AdminRepository
+import com.aliftools.admin.util.asIntOrNull
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -107,9 +108,9 @@ class NotificationRetryHandler @Inject constructor(
 
         while (i >= 0) {
             val entry = queue[i].toMutableMap()
-            val id = (entry["id"] as? Number)?.toInt() ?: continue
+            val id = entry["id"].asIntOrNull() ?: continue
             val payload = entry["payload"] as? String ?: continue
-            val attempt = ((entry["attempt"] as? Number)?.toInt() ?: 1).coerceAtMost(MAX_NOTIFICATION_RETRIES)
+            val attempt = (entry["attempt"].asIntOrNull() ?: 1).coerceAtMost(MAX_NOTIFICATION_RETRIES)
 
             // Check if enough time has passed since last attempt
             val lastAttempt = (entry["lastError"] as? String)?.takeIf { it.isNotBlank() }

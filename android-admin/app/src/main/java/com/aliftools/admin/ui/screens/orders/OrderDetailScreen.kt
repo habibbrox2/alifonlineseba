@@ -370,6 +370,11 @@ fun OrderDetailScreen(
                                             )
 
                                             if (isOpen) {
+                                                Text(
+                                                    text = "সংবেদনশীল সিদ্ধান্তের আগে নিশ্চিতকরণ দেখানো হবে।",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -398,32 +403,40 @@ fun OrderDetailScreen(
                                                         Text("বাতিল / রিফান্ড")
                                                     }
                                                 }
+                                            } else {
+                                                Text(
+                                                    text = "এই অর্ডারের চূড়ান্ত সিদ্ধান্ত নেওয়া হয়েছে।",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
                                             }
 
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            ) {
-                                                if (status != "processing" && isOpen) {
-                                                    OutlinedButton(
-                                                        onClick = { viewModel.setStatus("processing", adminNote.trim()) },
-                                                        enabled = !busy,
-                                                        modifier = Modifier.weight(1f),
-                                                        shape = MaterialTheme.shapes.small,
-                                                    ) {
-                                                        Text("প্রসেসিং মার্ক")
+                                            if (isOpen && (status != "processing" || status == "review")) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                ) {
+                                                    if (status != "processing") {
+                                                        OutlinedButton(
+                                                            onClick = { viewModel.setStatus("processing", adminNote.trim()) },
+                                                            enabled = !busy,
+                                                            modifier = Modifier.weight(1f),
+                                                            shape = MaterialTheme.shapes.small,
+                                                        ) {
+                                                            Text("প্রসেসিং করুন")
+                                                        }
                                                     }
-                                                }
-                                                if (status == "review") {
-                                                    OutlinedButton(
-                                                        onClick = viewModel::release,
-                                                        enabled = !busy,
-                                                        modifier = Modifier.weight(1f),
-                                                        shape = MaterialTheme.shapes.small,
-                                                    ) {
-                                                        Icon(Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                        Spacer(Modifier.width(6.dp))
-                                                        Text("ছেড়ে দিন")
+                                                    if (status == "review") {
+                                                        OutlinedButton(
+                                                            onClick = viewModel::release,
+                                                            enabled = !busy,
+                                                            modifier = Modifier.weight(1f),
+                                                            shape = MaterialTheme.shapes.small,
+                                                        ) {
+                                                            Icon(Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                            Spacer(Modifier.width(6.dp))
+                                                            Text("ক্লেইম ছাড়ুন")
+                                                        }
                                                     }
                                                 }
                                             }

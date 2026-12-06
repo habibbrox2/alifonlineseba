@@ -2,6 +2,7 @@ package com.aliftools.admin.ui.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.aliftools.admin.data.repository.AdminRepository
+import com.aliftools.admin.util.asIntOrNull
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,7 +43,7 @@ class ServicesViewModel @Inject constructor(
                     _rows.value = list.filterIsInstance<Map<String, Any?>>()
                     val cats = data["categories"] as? List<*> ?: emptyList<Any?>()
                     _categories.value = cats.filterIsInstance<Map<String, Any?>>()
-                    _trashedCount.value = (data["trashedCount"] as? Number)?.toInt() ?: 0
+                    _trashedCount.value = data["trashedCount"].asIntOrNull() ?: 0
                 }
                 .onFailure { err ->
                     showSnack(err.message ?: "লোড ব্যর্থ হয়েছে")

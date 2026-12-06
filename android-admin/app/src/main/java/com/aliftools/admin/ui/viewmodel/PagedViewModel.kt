@@ -2,6 +2,7 @@ package com.aliftools.admin.ui.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.aliftools.admin.data.model.PagedResponse
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +39,11 @@ abstract class PagedViewModel<T : Any> : ActionViewModel() {
     private var inFlight = false
 
     init {
-        reload()
+        // Subclasses assign their injected collaborators after this
+        // constructor returns. Main.immediate would run the load inline
+        // during construction and call fetch() on a still-null repository,
+        // so post the first load to the main queue instead.
+        viewModelScope.launch(Dispatchers.Main) { reload() }
     }
 
     /** Fetch one page from the repository. Query/filter come from state. */

@@ -68,6 +68,7 @@ import com.aliftools.admin.ui.components.bengaliStatusLabel
 import com.aliftools.admin.ui.components.toneForStatus
 import com.aliftools.admin.ui.viewmodel.ReferralsViewModel
 import com.aliftools.admin.util.BiometricHelper
+import com.aliftools.admin.util.asIntOrNull
 
 private val STATUS_CHIPS = listOf(
     "" to "সব",
@@ -96,8 +97,8 @@ fun ReferralsScreen(
     val biometric = remember { BiometricHelper(context.applicationContext) }
 
     val rows = (data["rows"] as? List<*>)?.filterIsInstance<Map<String, Any?>>() ?: emptyList()
-    val total = (data["total"] as? Number)?.toInt() ?: 0
-    val perPage = (data["perPage"] as? Number)?.toInt()?.coerceAtLeast(1) ?: 20
+    val total = data["total"].asIntOrNull() ?: 0
+    val perPage = (data["perPage"].asIntOrNull() ?: 20).coerceAtLeast(1)
     val stats = data["stats"] as? Map<*, *>
 
     fun reload(newPage: Int = page) {
@@ -280,7 +281,7 @@ fun ReferralsScreen(
     }
 
     selectedRow?.let { row ->
-        val id = (row["id"] as? Number)?.toInt() ?: 0
+        val id = row["id"].asIntOrNull() ?: 0
         if (id > 0) {
             ReferralActionDialog(
                 row = row,
@@ -324,8 +325,8 @@ private fun ReferralRowCard(row: Map<String, Any?>, onClick: () -> Unit) {
     val referee = row["referee_name"]?.toString()?.takeIf { it.isNotBlank() }
     val code = row["code"]?.toString()?.takeIf { it.isNotBlank() }
     val status = row["status"]?.toString() ?: "pending"
-    val completed = (row["completed_count"] as? Number)?.toInt() ?: 0
-    val required = (row["required_count"] as? Number)?.toInt()?.coerceAtLeast(1) ?: 1
+    val completed = row["completed_count"].asIntOrNull() ?: 0
+    val required = (row["required_count"].asIntOrNull() ?: 1).coerceAtLeast(1)
     val bonus = row["paid_referrer_amount"]?.toString() ?: row["referrer_amount"]?.toString()
     val createdAt = row["created_at"]?.toString()
 
@@ -416,7 +417,7 @@ private fun ReferralActionDialog(
     onReject: (String) -> Unit,
     onReset: () -> Unit,
 ) {
-    val id = (row["id"] as? Number)?.toInt() ?: 0
+    val id = row["id"].asIntOrNull() ?: 0
     val status = row["status"]?.toString() ?: "pending"
     var noteOrReason by remember(id) { mutableStateOf("") }
     var rejecting by remember(id) { mutableStateOf(false) }

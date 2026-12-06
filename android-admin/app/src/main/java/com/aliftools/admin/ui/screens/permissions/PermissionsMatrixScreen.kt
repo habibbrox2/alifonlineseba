@@ -43,6 +43,7 @@ import com.aliftools.admin.ui.components.SectionLabel
 import com.aliftools.admin.ui.components.StatusBadge
 import com.aliftools.admin.ui.components.StatusTone
 import com.aliftools.admin.ui.viewmodel.PermissionsMatrixViewModel
+import com.aliftools.admin.util.asIntOrNull
 
 @Composable
 fun PermissionsMatrixScreen(
@@ -94,7 +95,7 @@ fun PermissionsMatrixScreen(
                     ) {
                         roles.forEach { role ->
                             val label = roleLabels[role]?.toString() ?: role
-                            val rank = (roleRanks[role] as? Number)?.toInt()
+                            val rank = roleRanks[role].asIntOrNull()
                             FilterChip(
                                 selected = selectedRole == role,
                                 onClick = { selectedRole = role },

@@ -52,6 +52,7 @@ import com.aliftools.admin.ui.components.StatusBadge
 import com.aliftools.admin.ui.components.bengaliStatusLabel
 import com.aliftools.admin.ui.components.toneForStatus
 import com.aliftools.admin.ui.viewmodel.CategoriesViewModel
+import com.aliftools.admin.util.asIntOrNull
 
 @Composable
 fun CategoriesScreen(
@@ -124,9 +125,9 @@ fun CategoriesScreen(
                         ) {
                             items(
                                 items = rows,
-                                key = { (it["id"] as? Number)?.toInt() ?: it.hashCode() },
+                                key = { it["id"].asIntOrNull() ?: it.hashCode() },
                             ) { row ->
-                                val id = (row["id"] as? Number)?.toInt() ?: 0
+                                val id = row["id"].asIntOrNull() ?: 0
                                 val title = row["name"]?.toString().orEmpty()
                                 val slug = row["slug"]?.toString().orEmpty()
                                 val status = row["status"]?.toString() ?: "inactive"
@@ -221,13 +222,13 @@ fun CategoriesScreen(
     }
 
     editingRow?.let { row ->
-        val id = (row["id"] as? Number)?.toInt() ?: 0
+        val id = row["id"].asIntOrNull() ?: 0
         CategoryFormDialog(
             title = "ক্যাটাগরি সম্পাদনা",
             initialName = row["name"]?.toString().orEmpty(),
             initialSlug = row["slug"]?.toString().orEmpty(),
             initialDescription = row["description"]?.toString().orEmpty(),
-            initialSortOrder = (row["sort_order"] as? Number)?.toInt() ?: 0,
+            initialSortOrder = row["sort_order"].asIntOrNull() ?: 0,
             initialStatus = row["status"]?.toString() ?: "active",
             busy = busy,
             showSlug = false,

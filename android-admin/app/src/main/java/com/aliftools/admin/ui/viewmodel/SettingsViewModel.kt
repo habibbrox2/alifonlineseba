@@ -21,7 +21,14 @@ class SettingsViewModel @Inject constructor(
 
     sealed interface UiState {
         data object Loading : UiState
-        data class Loaded(val values: Map<String, String>) : UiState
+        data class Loaded(
+            val values: Map<String, String>,
+            /** Last server-confirmed snapshot; the form is dirty where it differs. */
+            val saved: Map<String, String> = values,
+        ) : UiState {
+            val dirtyKeys: Set<String>
+                get() = values.keys.filterTo(linkedSetOf()) { values[it] != saved[it] }
+        }
         data class Error(val message: String) : UiState
     }
 
@@ -50,7 +57,9 @@ class SettingsViewModel @Inject constructor(
     fun onValueChange(key: String, value: String) {
         val current = _uiState.value
         if (current is UiState.Loaded) {
-            _uiState.value = UiState.Loaded(current.values + (key to value))
+            // Keep the saved baseline: only the form values move, so the
+            // screen can tell exactly which keys still need saving.
+            _uiState.value = current.copy(values = current.values + (key to value))
         }
     }
 
@@ -59,9 +68,17 @@ class SettingsViewModel @Inject constructor(
         if (current !is UiState.Loaded) return
         val snapshot = current.values
         runAction(
+            refreshList = false,
             messageOf = { "সাইট সেটিংস সংরক্ষণ হয়েছে" },
-            block = { repository.saveSettings(snapshot) },
-            onSuccess = { _uiState.value = UiState.Loaded(snapshot) },
+            // The server normalises what it stores (checkboxes become 1/0,
+            // numbers get their own scale). Re-read inside the same action so
+            // the form shows the canonical map instead of the typed one.
+            block = {
+                repository.saveSettings(snapshot).mapCatching {
+                    repository.settings().getOrElse { snapshot }
+                }
+            },
+            onSuccess = { values -> _uiState.value = UiState.Loaded(values) },
         )
     }
 }

@@ -57,6 +57,7 @@ import com.aliftools.admin.ui.components.StatusBadge
 import com.aliftools.admin.ui.components.StatusTone
 import com.aliftools.admin.ui.viewmodel.RoleHierarchyViewModel
 import com.aliftools.admin.util.BiometricHelper
+import com.aliftools.admin.util.asIntOrNull
 
 private val ROLE_ORDER = listOf("superadmin", "admin", "staff", "user")
 
@@ -83,7 +84,7 @@ fun RoleHierarchyScreen(
 
     LaunchedEffect(ranks) {
         ROLE_ORDER.forEach { role ->
-            val v = (ranks[role] as? Number)?.toInt()?.toString() ?: ranks[role]?.toString()
+            val v = ranks[role].asIntOrNull()?.toString() ?: ranks[role]?.toString()
             if (v != null) editableRanks[role] = v
         }
     }
@@ -201,7 +202,7 @@ fun RoleHierarchyScreen(
                             ROLE_ORDER.forEach { role ->
                                 item(key = "role-$role") {
                                     val label = roleLabels[role]?.toString() ?: role
-                                    val defVal = (defaultRanks[role] as? Number)?.toInt()?.toString() ?: "-"
+                                    val defVal = defaultRanks[role].asIntOrNull()?.toString() ?: "-"
                                     AdminCard {
                                         Column(
                                             modifier = Modifier.padding(14.dp),

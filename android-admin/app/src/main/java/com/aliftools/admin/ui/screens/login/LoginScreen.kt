@@ -1,5 +1,6 @@
 package com.aliftools.admin.ui.screens.login
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +21,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -51,14 +51,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.aliftools.admin.R
 import com.aliftools.admin.ui.auth.FirebasePhoneSignIn
 import com.aliftools.admin.ui.auth.FirebasePhoneSignIn.Companion.findActivity
 import com.aliftools.admin.ui.components.AdminCard
@@ -387,21 +390,19 @@ private fun BrandMark() {
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Surface(
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF0A4636), Color(0xFF0D8F68)),
+                ),
+            ),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_logo_mark),
+                contentDescription = null,
                 modifier = Modifier.size(48.dp),
-                shape = RoundedCornerShape(15.dp),
-                color = MaterialTheme.colorScheme.primary,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.AdminPanelSettings,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-            }
+            )
         }
     }
 }

@@ -27,9 +27,8 @@ class OrdersViewModel @Inject constructor(
         repository.orders(
             page = page,
             query = query.ifBlank { null },
-            // filter carries the scope: "" -> backend default (all),
-            // "mine" -> only my rows, "taken" -> only unclaimed rows.
-            scope = filter.ifBlank { null },
+            // filter carries the scope expected by AdminOrdersApiAction.
+            scope = filter.ifBlank { "all" },
         )
 
     fun toggleSelected(id: Int) = _selected.update {

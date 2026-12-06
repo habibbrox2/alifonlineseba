@@ -247,6 +247,14 @@ private fun RechargeDetailDialog(
                     Text("রিসিপ্ট দেখুন")
                 }
 
+                if (actionable && !rejecting) {
+                    Text(
+                        text = "অনুমোদন বা বাতিল করার আগে তথ্য ভালোভাবে যাচাই করুন।",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
                 if (actionable && rejecting) {
                     OutlinedTextField(
                         value = note,

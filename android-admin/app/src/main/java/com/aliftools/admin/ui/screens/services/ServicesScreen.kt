@@ -62,6 +62,7 @@ import com.aliftools.admin.ui.components.StatusBadge
 import com.aliftools.admin.ui.components.bengaliStatusLabel
 import com.aliftools.admin.ui.components.toneForStatus
 import com.aliftools.admin.ui.viewmodel.ServicesViewModel
+import com.aliftools.admin.util.asIntOrNull
 
 private val TRASH_FILTERS = listOf(
     "exclude" to "সক্রিয় তালিকা",
@@ -216,9 +217,9 @@ fun ServicesScreen(
                         ) {
                             items(
                                 items = filtered,
-                                key = { (it["id"] as? Number)?.toInt() ?: it.hashCode() },
+                                key = { it["id"].asIntOrNull() ?: it.hashCode() },
                             ) { row ->
-                                val id = (row["id"] as? Number)?.toInt() ?: 0
+                                val id = row["id"].asIntOrNull() ?: 0
                                 val title = row["name"]?.toString().orEmpty()
                                 val status = row["status"]?.toString() ?: "inactive"
                                 val price = row["price"]?.toString().orEmpty()
@@ -317,7 +318,7 @@ fun ServicesScreen(
     }
 
     if (showCreate) {
-        val defaultCat = (categories.firstOrNull()?.get("id") as? Number)?.toInt() ?: 0
+        val defaultCat = categories.firstOrNull()?.get("id").asIntOrNull() ?: 0
         ServiceFormDialog(
             title = "নতুন সার্ভিস",
             categories = categories,
@@ -332,15 +333,15 @@ fun ServicesScreen(
     }
 
     editingRow?.let { row ->
-        val id = (row["id"] as? Number)?.toInt() ?: 0
+        val id = row["id"].asIntOrNull() ?: 0
         ServiceFormDialog(
             title = "সার্ভিস সম্পাদনা",
             categories = categories,
-            initialCategoryId = (row["category_id"] as? Number)?.toInt() ?: 0,
+            initialCategoryId = row["category_id"].asIntOrNull() ?: 0,
             initialName = row["name"]?.toString().orEmpty(),
             initialPrice = row["price"]?.toString() ?: "0",
             initialDescription = row["description"]?.toString().orEmpty(),
-            initialSortOrder = (row["sort_order"] as? Number)?.toInt() ?: 0,
+            initialSortOrder = row["sort_order"].asIntOrNull() ?: 0,
             initialStatus = row["status"]?.toString() ?: "active",
             busy = busy,
             onDismiss = { editingRow = null },
@@ -437,7 +438,7 @@ private fun ServiceFormDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         categories.forEach { cat ->
-                            val cid = (cat["id"] as? Number)?.toInt() ?: 0
+                            val cid = cat["id"].asIntOrNull() ?: 0
                             val cname = cat["name"]?.toString() ?: "#$cid"
                             FilterChip(
                                 selected = categoryId == cid,

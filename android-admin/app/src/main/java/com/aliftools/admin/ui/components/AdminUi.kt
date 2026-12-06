@@ -1,5 +1,11 @@
 package com.aliftools.admin.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,10 +48,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -280,11 +288,40 @@ fun KeyValueRow(
     }
 }
 
+/**
+ * Slow breathing alpha shared by skeleton placeholders, so loading screens
+ * read as "work in progress" instead of an empty card.
+ */
+@Composable
+fun rememberShimmerAlpha(): Float {
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val alpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "shimmerAlpha",
+    )
+    return alpha
+}
+
 @Composable
 fun LoadingStateView(
     message: String = "ডেটা লোড হচ্ছে...",
     modifier: Modifier = Modifier,
 ) {
+    val transition = rememberInfiniteTransition(label = "loading")
+    val pulse by transition.animateFloat(
+        initialValue = 0.86f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "loadingPulse",
+    )
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -292,7 +329,19 @@ fun LoadingStateView(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        CircularProgressIndicator()
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .graphicsLayer {
+                        scaleX = pulse
+                        scaleY = pulse
+                        alpha = 0.18f
+                    }
+                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+            )
+            CircularProgressIndicator()
+        }
         Spacer(Modifier.height(14.dp))
         Text(
             text = message,
@@ -308,6 +357,7 @@ fun ListSkeleton(
     count: Int = 5,
     modifier: Modifier = Modifier,
 ) {
+    val shimmer = rememberShimmerAlpha()
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -329,14 +379,14 @@ fun ListSkeleton(
                                 .fillMaxWidth(0.52f)
                                 .height(16.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = shimmer)),
                         )
                         Box(
                             modifier = Modifier
                                 .width(64.dp)
                                 .height(20.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = shimmer)),
                         )
                     }
                     Box(
@@ -344,7 +394,7 @@ fun ListSkeleton(
                             .fillMaxWidth(0.78f)
                             .height(12.dp)
                             .clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = shimmer)),
                     )
                 }
             }

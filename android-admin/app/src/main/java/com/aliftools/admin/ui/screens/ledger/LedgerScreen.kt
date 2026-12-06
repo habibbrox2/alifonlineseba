@@ -68,6 +68,7 @@ import com.aliftools.admin.ui.components.bengaliStatusLabel
 import com.aliftools.admin.ui.components.toneForStatus
 import com.aliftools.admin.ui.viewmodel.LedgerViewModel
 import com.aliftools.admin.util.BiometricHelper
+import com.aliftools.admin.util.asIntOrNull
 
 private val TYPE_LABELS = mapOf(
     "" to "সব ধরন",
@@ -111,8 +112,8 @@ fun LedgerScreen(
 
     val rows = (data["rows"] as? List<*>)?.filterIsInstance<Map<String, Any?>>() ?: emptyList()
     val balance = data["balance"]?.toString()
-    val total = (data["total"] as? Number)?.toInt() ?: 0
-    val perPage = (data["perPage"] as? Number)?.toInt()?.coerceAtLeast(1) ?: 20
+    val total = data["total"].asIntOrNull() ?: 0
+    val perPage = (data["perPage"].asIntOrNull() ?: 20).coerceAtLeast(1)
     val hasOpenWithdrawal = data["hasOpenWithdrawal"] as? Boolean ?: false
     val minAmount = data["minAmount"]?.toString() ?: "10"
 

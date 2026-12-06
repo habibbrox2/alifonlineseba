@@ -79,6 +79,7 @@ import com.aliftools.admin.ui.components.IconTile
 import com.aliftools.admin.ui.components.SectionLabel
 import com.aliftools.admin.ui.components.StatusBadge
 import com.aliftools.admin.ui.components.StatusTone
+import com.aliftools.admin.ui.components.rememberShimmerAlpha
 import com.aliftools.admin.ui.viewmodel.DashboardUiState
 import com.aliftools.admin.ui.viewmodel.DashboardViewModel
 
@@ -767,6 +768,9 @@ private fun RecentLogsCard(logs: List<ActivityLog>) {
 
 @Composable
 private fun DashboardSkeleton() {
+    val shimmer = rememberShimmerAlpha()
+    val placeholder = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = shimmer)
+    val placeholderStrong = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = shimmer)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -778,7 +782,7 @@ private fun DashboardSkeleton() {
                 .fillMaxWidth()
                 .height(84.dp)
                 .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(placeholder),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             repeat(2) {
@@ -787,7 +791,7 @@ private fun DashboardSkeleton() {
                         .weight(1f)
                         .height(96.dp)
                         .clip(MaterialTheme.shapes.large)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .background(placeholder),
                 )
             }
         }
@@ -798,7 +802,7 @@ private fun DashboardSkeleton() {
                         .weight(1f)
                         .height(96.dp)
                         .clip(MaterialTheme.shapes.large)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .background(placeholder),
                 )
             }
         }
@@ -807,7 +811,7 @@ private fun DashboardSkeleton() {
                 .fillMaxWidth()
                 .height(220.dp)
                 .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(placeholderStrong),
         )
     }
 }

@@ -45,7 +45,9 @@ import com.aliftools.admin.ui.components.toneForStatus
 import com.aliftools.admin.ui.viewmodel.OrdersViewModel
 import com.aliftools.admin.util.BiometricHelper
 
-private val SCOPES = listOf("" to "সব অর্ডার", "mine" to "আমার", "taken" to "মুক্ত")
+// Backend semantics: scope=all -> unclaimed queue, mine -> claimed by me, taken -> all rows.
+// "" maps to "all" so the default chip is selected on first load.
+private val SCOPES = listOf("" to "মুক্ত কাজ", "mine" to "আমার কাজ", "taken" to "সব অর্ডার")
 
 /** Bulk settle targets — StatusPresenter::REQUEST_STATUSES. */
 private val SETTLE_STATUSES = listOf(
