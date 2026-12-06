@@ -57,24 +57,24 @@ final class RoleRankRepository
     public function updateMany(array $ranks, ?int $updatedBy): void
     {
         $now = date('Y-m-d H:i:s');
-        $this->db->transaction(static function () use ($ranks, $updatedBy, $now): void {
+        $this->db->transaction(static function (ConnectionInterface $db) use ($ranks, $updatedBy, $now): void {
             foreach ($ranks as $role => $rank) {
                 if (!array_key_exists($role, self::DEFAULT_ROLE_RANK)) {
                     continue;
                 }
-                $exists = $this->db
+                $exists = $db
                     ->createCommand('SELECT [[id]] FROM ' . self::TABLE . ' WHERE [[role]] = :r LIMIT 1')
                     ->bindValue(':r', $role)
                     ->queryScalar();
 
                 if ($exists !== false) {
-                    $this->db->createCommand()->update(self::TABLE, [
+                    $db->createCommand()->update(self::TABLE, [
                         'rank' => $rank,
                         'updated_by' => $updatedBy,
                         'updated_at' => $now,
                     ], ['id' => (int) $exists])->execute();
                 } else {
-                    $this->db->createCommand()->insert(self::TABLE, [
+                    $db->createCommand()->insert(self::TABLE, [
                         'role' => $role,
                         'rank' => $rank,
                         'updated_by' => $updatedBy,

@@ -59,12 +59,14 @@ use App\Web\Api\Admin\AdminRoleHierarchyApiAction;
 use App\Web\Api\Admin\AdminPermissionsMatrixApiAction;
 use App\Web\Api\Admin\AdminLogsApiAction;
 use App\Web\Api\Admin\AdminNotificationsApiAction;
+use App\Web\Api\Admin\AdminOrderApiAction;
 use App\Web\Api\Admin\AdminOrdersApiAction;
 use App\Web\Api\Admin\AdminRechargeReceiptApiAction;
 use App\Web\Api\Admin\AdminRechargesApiAction;
 use App\Web\Api\Admin\AdminSettingsApiAction;
 use App\Web\Api\Admin\AdminStaffApiAction;
 use App\Web\Api\Admin\AdminTopupsApiAction;
+use App\Web\Api\Admin\AdminUserEditApiAction;
 use App\Web\Api\Admin\AdminUsersApiAction;
 use App\Web\Api\Admin\AdminWithdrawsApiAction;
 use App\Web\Api\TransactionsApiAction;
@@ -215,12 +217,14 @@ return [
         Route::get('/dashboard')->action(AdminDashboardApiAction::class)->name('api-admin-dashboard'),
         Route::methods(['GET', 'POST'], '/categories')->action(AdminCategoriesApiAction::class)->name('api-admin-categories'),
         Route::methods(['GET', 'POST'], '/services')->action(AdminServicesApiAction::class)->name('api-admin-services'),
-        Route::get('/ledger')->action(AdminLedgerApiAction::class)->name('api-admin-ledger'),
-        Route::get('/referrals')->action(AdminReferralsApiAction::class)->name('api-admin-referrals'),
+        Route::methods(['GET', 'POST'], '/ledger')->action(AdminLedgerApiAction::class)->name('api-admin-ledger'),
+        Route::methods(['GET', 'POST'], '/referrals')->action(AdminReferralsApiAction::class)->name('api-admin-referrals'),
         Route::methods(['GET', 'POST'], '/role-hierarchy')->action(AdminRoleHierarchyApiAction::class)->name('api-admin-role-hierarchy'),
         Route::get('/permissions-matrix')->action(AdminPermissionsMatrixApiAction::class)->name('api-admin-permissions-matrix'),
         Route::methods(['GET', 'POST'], '/users')->action(AdminUsersApiAction::class)->name('api-admin-users'),
+        Route::methods(['GET', 'POST'], '/users/{id}')->action(AdminUserEditApiAction::class)->name('api-admin-user-edit'),
         Route::methods(['GET', 'POST'], '/orders')->action(AdminOrdersApiAction::class)->name('api-admin-orders'),
+        Route::methods(['GET', 'POST'], '/orders/{id}')->action(AdminOrderApiAction::class)->name('api-admin-order'),
         Route::post('/orders/bulk')->action(AdminOrdersApiAction::class)->name('api-admin-orders-bulk'),
         Route::get('/topups')->action(AdminTopupsApiAction::class)->name('api-admin-topups'),
         Route::methods(['GET', 'POST'], '/recharges/{id}')->action(AdminRechargesApiAction::class)->name('api-admin-recharges'),
@@ -233,7 +237,7 @@ return [
         // the web /admin/withdraws/{id} desk — the Android super-admin
         // gets exactly the same approve/reject rules as the browser.
         Route::methods(['POST'], '/withdraws/{id}')->action(AdminWithdrawsApiAction::class)->name('api-admin-withdraw'),
-        Route::get('/staff')->action(AdminStaffApiAction::class)->name('api-admin-staff'),
+        Route::methods(['GET', 'POST'], '/staff')->action(AdminStaffApiAction::class)->name('api-admin-staff'),
         Route::methods(['GET', 'POST'], '/settings')->action(AdminSettingsApiAction::class)->name('api-admin-settings'),
         Route::get('/logs')->action(AdminLogsApiAction::class)->name('api-admin-logs'),
         Route::get('/notifications')->action(AdminNotificationsApiAction::class)->name('api-admin-notifications'),

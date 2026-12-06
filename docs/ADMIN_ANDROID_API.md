@@ -64,21 +64,35 @@ All require `canAccessAdmin()` (role ∈ admin/staff/superadmin). Individual act
 All values are live database aggregates — no client-side computation.
 
 ### `GET /api/admin/users` — `AdminUsersApiAction`
-Query: `page` (default 1), `q` (searches full_name/username/phone/email), `sort` ∈ `UserRepository::SORTABLE` [id, full_name, username, balance, role, status, last_login_at, created_at], `dir` (asc/desc), `trashed` (0/1).
+Query: `page` (default 1), `q` (searches full_name/username/phone/email), `sort` ∈ `UserRepository::SORTABLE` [id, full_name, username, balance, role, status, last_login_at, created_at], `dir` (asc/desc), `trashed` (exclude/only/all).
 Response: `{ rows: [...], total, page, perPage: 15, trashedCount }`.
 
 ### `POST /api/admin/users` — same action
 Body field `do`:
-- `create` — `{username: /^[a-zA-Z0-9._-]{3,32}$/, phone: /^01[3-9][0-9]{8}$/, password: ≥8 chars, role: user|staff|admin}` (superadmin is NOT creatable here — CLI only).
-- `toggle` — `{id}` — flips status active/disabled.
-- `role` — `{ "user_id": <int>, "role": "user"|"staff"|"admin" }` (server reads `user_id`, not `id`).
-- `reset` — `{id}` → returns one-time `temporary_password` (14 chars, unambiguous alphabet). Show it once; force the user to copy it.
-- `delete` — `{id}` — soft delete; **server forbids** self-delete and deleting role=admin rows.
-- `restore` — `{id}` · `restore_all`.
+- `create` — `{username: /^[a-zA-Z0-9._-]{3,32}$/, phone: /^01[3-9][0-9]{8}$/, password: ≥8 chars, role: user|staff|admin, full_name?, email?}` (superadmin is NOT creatable here — CLI only).
+- `toggle` — `{user_id}` — flips status active/disabled (guards last superadmin and self).
+- `role` — `{ "user_id": <int>, "role": "user"|"staff"|"admin"|"superadmin" }` (superadmin assignable only by superadmin).
+- `reset` — `{user_id}` → returns one-time `temporary_password` (14 chars, unambiguous alphabet). Show it once; force the user to copy it.
+- `delete` — `{user_id}` — soft delete; **server forbids** self-delete and deleting role=admin/superadmin rows.
+- `restore` — `{user_id}` · `restore_all`.
+
+### `GET|POST /api/admin/users/{id}` — `AdminUserEditApiAction`
+- `GET`: returns `{ user, birthDateDisplay }` (includes trashed users; strips `password_hash`/`remember_token`; gated by `admin-user-edit` + `canManageRole`).
+- `POST`: validates `full_name`, `username`, `phone`, `email`, `date_of_birth` via `UserFields::validate`, checks uniqueness excluding `{id}`, updates user, logs `admin.user.updated`, and returns `{ user, birthDateDisplay, message }`.
 
 ### `GET /api/admin/orders` — `AdminOrdersApiAction`
 Query: `page`, `scope` ∈ all|mine|taken, `sort` ∈ `ServiceOrderRepository::SORTABLE`, `dir`, `q`.
-Response: `{ rows: [...adminList with claimedBy...], total, page, perPage: 20, openOrders: [...] }`.
+Response: `{ rows: [...adminList with claimedBy...], total, page, perPage: 20, mine, open }`.
+
+### `GET|POST /api/admin/orders/{id}` — `AdminOrderApiAction`
+- `GET`: auto-claims the order (`ServiceRequestAdminService::claimOnOpen`) and returns `{ order, user, metadata, resultEntries, statuses, canDecide, claimerName, approverName, isOpen, hasFile, fileName, fileSize }`.
+- `POST` (`do` discriminator):
+  - `approve` (`admin_note?`) → `ServiceRequestAdminService::approve` (requires `admin-order-approve`).
+  - `reject` (`status` ∈ `cancelled|failed`, `reason`, `admin_note?`) → `ServiceRequestAdminService::refund` (requires `admin-order-reject`).
+  - `release` → `ServiceRequestAdminService::release`.
+  - `status` (`status`, `admin_note?`) → `ServiceRequestAdminService::setStatus`.
+  - `attach` (multipart file `deliverable`) → `ServiceRequestAdminService::attachDeliverable`.
+  - `detach` → `ServiceRequestAdminService::detachDeliverable`.
 
 ### `POST /api/admin/orders` — bulk settle
 Body: `{ do: "bulk_status", ids: [int], status }` → `BulkJobService::enqueueSettle` (validated against `StatusPresenter::isRequestStatus`, capped at `ServiceRequestAdminService::BULK_LIMIT`, chunked at `BULK_CHUNK_SIZE`=25). Returns job acceptance; **settle is async** — poll `GET /api/admin/orders` for progress. The job runs with the requester's rebuilt identity; refunds/notifications/audit logs are handled inside the service.
@@ -111,8 +125,31 @@ Behavior (delegates to `src/Service/AdminWithdrawService.php`):
 Response: `{ success: true, data: { ...fresh withdrawal row via findById... } }`.
 Errors: 403 non-superadmin · 400 business refusal (self-approval, already reviewed, missing reason) with message.
 
-### `GET /api/admin/staff` — `AdminStaffApiAction` (permission `admin-staff` read; `user` role gets 403)
-Query: `page`, `q`. `perPage: 20`. `password_hash`/`remember_token` stripped. Superadmins listed first (`paginateStaff`).
+### `GET|POST /api/admin/staff` — `AdminStaffApiAction` (permission `admin-staff` read; `user` role gets 403)
+Query: `page`, `q`, `trashed`. `perPage: 20`. `password_hash`/`remember_token` stripped. Superadmins listed first (`paginateStaff`).
+POST `do`: `reset` (`admin-staff-password-reset`), `toggle` (`admin-staff-status-update`), `role` (`admin-staff-role-update`).
+
+### `GET|POST /api/admin/categories` — `AdminCategoriesApiAction`
+List categories; POST `do`: `create`, `update`, `toggle`, `delete` (checked against `admin-categories-*`).
+
+### `GET|POST /api/admin/services` — `AdminServicesApiAction`
+Query: `q`, `category`, `status`, `trashed`. Returns `{ rows, total, trashedCount, categories }`.
+POST `do`: `create`, `update`, `toggle`, `delete` (soft-delete), `restore`, `restore_all`.
+
+### `GET|POST /api/admin/ledger` — `AdminLedgerApiAction`
+Query: `page`, `scope` (`me` | `all`, `all` requires superadmin), `type`, `q`. Returns `{ rows, total, page, perPage, scope, types, balance, totals?, earnings?, withdrawals?, hasOpenWithdrawal?, minAmount, methods }`.
+POST: `{ amount, method, account_details, note? }` → `AdminWithdrawService::request`.
+
+### `GET|POST /api/admin/referrals` — `AdminReferralsApiAction`
+Query: `page`, `status`, `q`, `sort`, `dir`. Returns `{ rows, total, page, perPage, stats, statusCounts, statuses, enabled, referrerBonus, refereeBonus, requiredRecharges, minRecharge }`.
+POST (`admin-referrals-manage`): `do=pay` (`referral_id`, `admin_note?`), `do=reject` (`referral_id`, `reason`), `do=reset` (`referral_id`).
+
+### `GET|POST /api/admin/role-hierarchy` — `AdminRoleHierarchyApiAction` (superadmin)
+- `GET`: returns `{ ranks, defaultRanks, roleLabels }`.
+- `POST` (`admin-role-hierarchy-update`): `do=save_ranks` (`superadmin`, `admin`, `staff`, `user` integer ranks 0..1000, strictly ordered) or `do=reset`.
+
+### `GET /api/admin/permissions-matrix` — `AdminPermissionsMatrixApiAction` (superadmin)
+Returns `{ roles, roleRanks, roleLabels, categoryLabels, actionLabels, matrix }`.
 
 ### `GET /api/admin/settings` — `AdminSettingsApiAction` (**superadmin only**)
 Returns `SettingsRepository::all()` — defaults merged with `site_setting` rows. Keys are whitelisted (`SettingsRepository::KEYS`) with types text|url|multiline|number|checkbox, e.g. `site_tagline`, `contact_email`, `topup_min_amount` (10), `topup_max_amount` (100000), `topup_receipt_required` (checkbox), `wallet_bkash/nagad/rocket`, `referral_enabled`, `referrer_bonus_amount`, `order_window_enabled/start/end`, `maintenance_enabled` (checkbox) + `maintenance_message`.

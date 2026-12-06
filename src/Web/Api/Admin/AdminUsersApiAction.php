@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Api\Admin;
 
 use App\Auth\Identity;
+use App\Repository\ActivityLogRepository;
 use App\Repository\UserRepository;
 use App\Service\Api;
 use App\Service\PermissionService;
@@ -18,6 +19,7 @@ final readonly class AdminUsersApiAction
     public function __construct(
         private UserRepository $users,
         private PermissionService $permissions,
+        private ActivityLogRepository $logs,
     ) {}
 
     public function __invoke(ServerRequestInterface $request): ResponseInterface
@@ -59,6 +61,7 @@ final readonly class AdminUsersApiAction
         ]);
     }
 
+    /** @param array<string, mixed> $input */
     private function handlePost(array $input, Identity $identity): ResponseInterface
     {
         $action = (string) ($input['do'] ?? '');
@@ -68,6 +71,13 @@ final readonly class AdminUsersApiAction
                 return Api::forbidden('আপনার ইউজার তৈরি করার অনুমতি নেই।');
             }
             return $this->createUser($input, $identity);
+        }
+
+        if ($action === 'restore_all') {
+            if (!$this->permissions->canAccessRoute($identity, 'admin-user-restore')) {
+                return Api::forbidden('আপনার এই অ্যাকশন করার অনুমতি নেই।');
+            }
+            return $this->restoreAllUsers($identity);
         }
 
         $userId = (int) ($input['user_id'] ?? 0);
@@ -87,13 +97,13 @@ final readonly class AdminUsersApiAction
 
         return match ($action) {
             'toggle' => $this->checkPermission($identity, 'admin-user-status-update')
-                ? $this->toggleUser($userId, $row)
+                ? $this->toggleUser($userId, $row, $identity)
                 : Api::forbidden('আপনার এই অ্যাকশন করার অনুমতি নেই।'),
             'role' => $this->checkPermission($identity, 'admin-user-role-update')
-                ? $this->changeRole($userId, $input, $identity)
+                ? $this->changeRole($userId, $row, $input, $identity)
                 : Api::forbidden('আপনার এই অ্যাকশন করার অনুমতি নেই।'),
             'reset' => $this->checkPermission($identity, 'admin-user-password-reset')
-                ? $this->resetPassword($userId)
+                ? $this->resetPassword($userId, $row, $identity)
                 : Api::forbidden('আপনার এই অ্যাকশন করার অনুমতি নেই।'),
             'delete' => $this->checkPermission($identity, 'admin-user-delete')
                 ? $this->deleteUser($userId, $row, $identity)
@@ -101,18 +111,17 @@ final readonly class AdminUsersApiAction
             'restore' => $this->checkPermission($identity, 'admin-user-restore')
                 ? $this->restoreUser($userId, $row, $identity)
                 : Api::forbidden('আপনার এই অ্যাকশন করার অনুমতি নেই।'),
-            'restore_all' => $this->checkPermission($identity, 'admin-user-restore')
-                ? $this->restoreAllUsers($identity)
-                : Api::forbidden('আপনার এই অ্যাকশন করার অনুমতি নেই।'),
             default => Api::fail('অজানা অ্যাকশন।'),
         };
     }
 
+    /** @param array<string, mixed> $input */
     private function createUser(array $input, Identity $identity): ResponseInterface
     {
         $username = trim((string) ($input['username'] ?? ''));
         $phone = trim((string) ($input['phone'] ?? ''));
         $password = (string) ($input['password'] ?? '');
+        $fullName = trim((string) ($input['full_name'] ?? ''));
 
         $errors = [];
         if (!preg_match('/^[a-zA-Z0-9._-]{3,32}$/', $username)) {
@@ -137,6 +146,7 @@ final readonly class AdminUsersApiAction
 
         $role = in_array($input['role'] ?? '', ['user', 'staff', 'admin'], true) ? $input['role'] : 'user';
         $id = $this->users->create([
+            'full_name' => $fullName === '' ? null : mb_substr($fullName, 0, 120),
             'username' => $username,
             'phone' => $phone,
             'email' => trim((string) ($input['email'] ?? '')) ?: null,
@@ -145,39 +155,83 @@ final readonly class AdminUsersApiAction
             'balance' => max(0, (float) ($input['balance'] ?? 0)),
         ]);
 
+        $this->logs->create([
+            'user_id' => (int) $identity->id,
+            'action' => 'admin.user.created',
+            'description' => "User '{$username}' created with role '{$role}'",
+            'metadata' => ['user_id' => $id, 'role' => $role],
+        ]);
+
         return Api::ok([
             'user_id' => $id,
             'message' => "ইউজার '{$username}' তৈরি হয়েছে।",
         ]);
     }
 
-    private function toggleUser(int $userId, array $row): ResponseInterface
+    /** @param array<string, mixed> $row */
+    private function toggleUser(int $userId, array $row, Identity $identity): ResponseInterface
     {
-        $this->users->update($userId, [
-            'status' => $row['status'] === 'active' ? 'disabled' : 'active',
+        if ($userId === (int) $identity->id) {
+            return Api::fail('নিজের অ্যাকাউন্ট ব্লক করতে পারবেন না।');
+        }
+        if ($row['role'] === 'superadmin' && $row['status'] === 'active' && !$this->users->hasOtherSuperAdmin($userId)) {
+            return Api::fail('শেষ সুপারএডমিনকে ব্লক করা যাবে না।');
+        }
+
+        $next = $row['status'] === 'active' ? 'disabled' : 'active';
+        $this->users->update($userId, ['status' => $next]);
+        $this->logs->create([
+            'user_id' => (int) $identity->id,
+            'action' => 'admin.user.status_updated',
+            'description' => "User '{$row['username']}' status changed to '{$next}'",
+            'metadata' => ['user_id' => $userId, 'status' => $next],
         ]);
 
         return Api::ok(['message' => 'ইউজার আপডেট হয়েছে।']);
     }
 
-    private function changeRole(int $userId, array $input, Identity $identity): ResponseInterface
+    /**
+     * @param array<string, mixed> $row
+     * @param array<string, mixed> $input
+     */
+    private function changeRole(int $userId, array $row, array $input, Identity $identity): ResponseInterface
     {
+        if ($userId === (int) $identity->id) {
+            return Api::fail('নিজের রোল পরিবর্তন করতে পারবেন না।');
+        }
+
         $allowedRoles = ['user', 'staff', 'admin'];
-        // Superadmin can also assign superadmin role
         if ($identity->isSuperAdmin()) {
             $allowedRoles[] = 'superadmin';
         }
-        $role = in_array($input['role'] ?? '', $allowedRoles, true) ? $input['role'] : 'user';
+        $role = in_array($input['role'] ?? '', $allowedRoles, true) ? (string) $input['role'] : 'user';
+        if ($row['role'] === 'superadmin' && $role !== 'superadmin' && !$this->users->hasOtherSuperAdmin($userId)) {
+            return Api::fail('শেষ সুপারএডমিনের রোল নামানো যাবে না।');
+        }
+
         $this->users->update($userId, ['role' => $role]);
+        $this->logs->create([
+            'user_id' => (int) $identity->id,
+            'action' => 'admin.user.role_updated',
+            'description' => "User '{$row['username']}' role changed to '{$role}'",
+            'metadata' => ['user_id' => $userId, 'role' => $role],
+        ]);
 
         return Api::ok(['message' => 'রোল আপডেট হয়েছে।']);
     }
 
-    private function resetPassword(int $userId): ResponseInterface
+    /** @param array<string, mixed> $row */
+    private function resetPassword(int $userId, array $row, Identity $identity): ResponseInterface
     {
         $temporary = self::generatePassword();
         $this->users->update($userId, [
             'password_hash' => password_hash($temporary, PASSWORD_DEFAULT),
+        ]);
+        $this->logs->create([
+            'user_id' => (int) $identity->id,
+            'action' => 'admin.user.password_reset',
+            'description' => "Temporary password issued for '{$row['username']}'",
+            'metadata' => ['user_id' => $userId],
         ]);
 
         return Api::ok([
@@ -186,12 +240,13 @@ final readonly class AdminUsersApiAction
         ]);
     }
 
+    /** @param array<string, mixed> $row */
     private function deleteUser(int $userId, array $row, Identity $identity): ResponseInterface
     {
         if ($userId === (int) $identity->id) {
             return Api::fail('নিজের অ্যাকাউন্ট মুছতে পারবেন না।');
         }
-        if ($row['role'] === 'admin') {
+        if (in_array($row['role'], ['admin', 'superadmin'], true)) {
             return Api::fail('অ্যাডমিন অ্যাকাউন্ট মুছতে পারবেন না — আগে রোল বদলান।');
         }
         if ($row['deleted_at'] !== null) {
@@ -201,9 +256,17 @@ final readonly class AdminUsersApiAction
             return Api::fail('ইউজারটি মুছে ফেলা যায়নি।');
         }
 
+        $this->logs->create([
+            'user_id' => (int) $identity->id,
+            'action' => 'admin.user.deleted',
+            'description' => "User '{$row['username']}' moved to trash",
+            'metadata' => ['user_id' => $userId],
+        ]);
+
         return Api::ok(['message' => "ইউজার '{$row['username']}' ট্র্যাশে পাঠানো হয়েছে।"]);
     }
 
+    /** @param array<string, mixed> $row */
     private function restoreUser(int $userId, array $row, Identity $identity): ResponseInterface
     {
         if ($row['deleted_at'] === null) {
@@ -212,6 +275,13 @@ final readonly class AdminUsersApiAction
         if (!$this->users->restore($userId)) {
             return Api::fail('ইউজারটি রিস্টোর করা যায়নি।');
         }
+
+        $this->logs->create([
+            'user_id' => (int) $identity->id,
+            'action' => 'admin.user.restored',
+            'description' => "User '{$row['username']}' restored from trash",
+            'metadata' => ['user_id' => $userId],
+        ]);
 
         return Api::ok(['message' => "ইউজার '{$row['username']}' ফিরিয়ে আনা হয়েছে।"]);
     }
@@ -223,6 +293,13 @@ final readonly class AdminUsersApiAction
         if ($count === 0) {
             return Api::fail('ট্র্যাশে কোনো ইউজার নেই।');
         }
+
+        $this->logs->create([
+            'user_id' => (int) $identity->id,
+            'action' => 'admin.user.restored_all',
+            'description' => "{$count} trashed users restored",
+            'metadata' => ['count' => $count],
+        ]);
 
         return Api::ok(['message' => "{$count} জন ইউজার ফিরিয়ে আনা হয়েছে।"]);
     }
@@ -241,9 +318,6 @@ final readonly class AdminUsersApiAction
         return $password;
     }
 
-    /**
-     * Check if identity has the required permission.
-     */
     private function checkPermission(Identity $identity, string $permission): bool
     {
         return $this->permissions->canAccessRoute($identity, $permission);
