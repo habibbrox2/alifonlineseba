@@ -40,7 +40,8 @@ abstract class PagedViewModel<T : Any> : ActionViewModel() {
     private var inFlight = false
 
     init {
-        reload()
+        // Defer so subclass constructor properties (e.g. repository) are assigned before first fetch.
+        viewModelScope.launch { reload() }
     }
 
     /** Fetch one page from the repository. Query/filter come from state. */

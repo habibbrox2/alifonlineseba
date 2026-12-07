@@ -36,7 +36,8 @@ class OrdersViewModel @Inject constructor(
         repository.orders(
             page = page,
             query = query.ifBlank { null },
-            scope = filter.ifBlank { null },
+            // filter carries scope expected by AdminOrdersApiAction; default is unclaimed queue.
+            scope = filter.ifBlank { "all" },
         )
 
     fun toggleSelected(id: Int) = _selected.update {

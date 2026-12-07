@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aliftools.admin.ui.components.AdminScaffold
 import com.aliftools.admin.ui.viewmodel.ReferralsViewModel
+import com.aliftools.admin.util.asIntOrNull
 
 @Composable
 fun ReferralsScreen(
@@ -55,7 +56,7 @@ fun ReferralsScreen(
                     val row = rows[idx]
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            val referrerId = (row["id"] as? Number)?.toInt() ?: (row["id"] as? String)?.toIntOrNull() ?: 0
+                            val referrerId = row["id"].asIntOrNull() ?: 0
                             val referrer = row["referrer_name"]?.toString() ?: row["referrer"]?.toString() ?: row["username"]?.toString() ?: if (referrerId > 0) "রেফারেল #$referrerId" else "রেফারেল"
                             val referee = row["referee_name"]?.toString() ?: ""
                             val status = row["status"]?.toString() ?: ""

@@ -142,6 +142,14 @@ private fun RechargeDetailDialog(
                 DetailLine("তারিখ", row.createdAt ?: "-")
 
                 if (row.status == "pending" || row.status == "review") {
+                    if (!rejecting) {
+                        Text(
+                            text = "অনুমোদন বা বাতিল করার আগে তথ্য ভালোভাবে যাচাই করুন।",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                     if (rejecting) {
                         OutlinedTextField(
                             value = note,

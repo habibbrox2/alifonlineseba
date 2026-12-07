@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aliftools.admin.ui.components.AdminScaffold
 import com.aliftools.admin.ui.viewmodel.LedgerViewModel
+import com.aliftools.admin.util.asIntOrNull
 
 @Composable
 fun LedgerScreen(
@@ -55,7 +56,7 @@ fun LedgerScreen(
                     val row = rows[idx]
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            val rowId = (row["id"] as? Number)?.toInt() ?: (row["id"] as? String)?.toIntOrNull() ?: 0
+                            val rowId = row["id"].asIntOrNull() ?: 0
                             Text(text = row["description"]?.toString() ?: row["type"]?.toString() ?: if (rowId > 0) "#$rowId" else "লেজার এন্ট্রি", style = MaterialTheme.typography.titleSmall)
                             Text(text = "পরিমাণ: ${row["amount"] ?: "-"}", style = MaterialTheme.typography.bodySmall)
                         }

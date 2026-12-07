@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.aliftools.admin.ui.components.AdminScaffold
 import com.aliftools.admin.ui.viewmodel.ServicesViewModel
+import com.aliftools.admin.util.asIntOrNull
 
 @Composable
 fun ServicesScreen(
@@ -88,7 +89,7 @@ fun ServicesScreen(
 
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(rows) { row ->
-                    val id = (row["id"] as? Number)?.toInt() ?: (row["id"] as? String)?.toIntOrNull() ?: 0
+                    val id = row["id"].asIntOrNull() ?: 0
                     val title = row["name"]?.toString() ?: ""
                     val status = row["status"]?.toString() ?: ""
                     val price = row["price"]?.toString() ?: ""
@@ -114,7 +115,7 @@ fun ServicesScreen(
             }
 
             editRow?.let { row ->
-                val id = (row["id"] as? Number)?.toInt() ?: (row["id"] as? String)?.toIntOrNull() ?: 0
+                val id = row["id"].asIntOrNull() ?: 0
                 EditServiceDialog(
                     row = row,
                     id = id,
