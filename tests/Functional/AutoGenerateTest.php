@@ -14,10 +14,12 @@ use App\Repository\ServiceSubmissionRepository;
 use App\Repository\UserRepository;
 use App\Service\DeliverableStorage;
 use App\Service\ImageUploadStorage;
+use App\Service\BirthCertificatePdfRenderer;
 use App\Service\NidMakePdfRenderer;
 use App\Service\OrderWindowService;
 use App\Service\ServiceManager;
 use App\Service\StatusPresenter;
+use App\ServiceProvider\MockBirthCertificateService;
 use App\ServiceProvider\MockNidMakeService;
 use App\ServiceProvider\ServiceResult;
 use App\Tests\Support\TestGraph;
@@ -62,6 +64,7 @@ final class AutoGenerateTest extends Unit
     private ImageUploadStorage $images;
     private DeliverableStorage $deliverables;
     private NidMakePdfRenderer $cards;
+    private BirthCertificatePdfRenderer $birthCertificates;
 
     /** @var int[] */
     private array $serviceIds = [];
@@ -96,6 +99,7 @@ final class AutoGenerateTest extends Unit
         $this->images = new ImageUploadStorage($this->imagePath);
         $this->deliverables = new DeliverableStorage($this->deliverablePath);
         $this->cards = new NidMakePdfRenderer($container->get(TwigEnvironment::class), $this->images);
+        $this->birthCertificates = new BirthCertificatePdfRenderer($container->get(TwigEnvironment::class));
 
         $this->categoryId = (int) $this->db
             ->createCommand('SELECT [[id]] FROM {{%service_category}} ORDER BY [[id]] ASC LIMIT 1')
@@ -125,6 +129,7 @@ final class AutoGenerateTest extends Unit
             $this->submissions,
             $this->cards,
             $this->deliverables,
+            $this->birthCertificates,
         );
     }
 
@@ -211,6 +216,7 @@ final class AutoGenerateTest extends Unit
         $bytes = (string) file_get_contents((string) $this->deliverables->absolutePath($row['deliverable_path']));
         assertStringStartsWith('%PDF-', $bytes, 'The deliverable must be the PDF, not a renamed HTML page.');
         assertTrue(strlen($bytes) > 3000, 'A card with a typeset form and two images is not ' . strlen($bytes) . ' bytes.');
+        assertSame(1, self::pdfPageCount($bytes), 'The card is one page; a named @page size used to explode it into hundreds.');
     }
 
     public function testTheCardCarriesTheUploadedPhotoNotAnEmptyBox(): void
@@ -275,6 +281,26 @@ final class AutoGenerateTest extends Unit
             'An order that never finishes looks identical to one that is merely still going unless the '
             . 'reason is written down; the next tick would otherwise retry the same failure for ever.',
         );
+    }
+
+    // ---- The birth certificate --------------------------------------------
+
+    public function testABirthCertificateOrderSettlesIntoItsOwnPdf(): void
+    {
+        $orderId = $this->submitBirthMake();
+        $this->ageByDelay($orderId);
+
+        $this->manager->settleAutoOrders([$this->orders->findById($orderId)]);
+
+        $row = $this->orders->findById($orderId);
+        assertSame(StatusPresenter::COMPLETED, (string) $row['status']);
+        assertNotNull($row['deliverable_path'], 'A completed auto order is only useful if the file is attached.');
+        assertSame('application/pdf', (string) $row['deliverable_mime']);
+
+        $bytes = (string) file_get_contents((string) $this->deliverables->absolutePath($row['deliverable_path']));
+        assertStringStartsWith('%PDF-', $bytes, 'The deliverable must be the PDF, not a renamed HTML page.');
+        assertTrue(strlen($bytes) > 3000, 'A certificate with a QR code and a page of text is not ' . strlen($bytes) . ' bytes.');
+        assertSame(1, self::pdfPageCount($bytes), 'The certificate is one page; a named @page size used to explode it into hundreds.');
     }
 
     // ---- Nothing else is touched -------------------------------------------
@@ -357,15 +383,34 @@ final class AutoGenerateTest extends Unit
         return (int) $result->data['_request_id'];
     }
 
+    private function submitBirthMake(): int
+    {
+        $service = $this->makeService('birth-certificate-make-autogen-probe-');
+        $result = $this->manager->submit(
+            $service,
+            $this->identity(),
+            $this->birthScalars(),
+            '127.0.0.1',
+            'phpunit',
+            [],
+        );
+
+        assertTrue($result->success, $result->message . ' errors=' . json_encode($result->errors, JSON_UNESCAPED_UNICODE));
+
+        return (int) $result->data['_request_id'];
+    }
+
     /**
      * @param string $slugPrefix must contain `nid-make` or `nid-service` so
      *                           providerFor() resolves the right mock
      */
     private function makeService(string $slugPrefix): array
     {
-        $fields = str_contains($slugPrefix, 'nid-make')
-            ? (new MockNidMakeService())->fields()
-            : [];
+        $fields = match (true) {
+            str_contains($slugPrefix, 'nid-make') => (new MockNidMakeService())->fields(),
+            str_contains($slugPrefix, 'birth-certificate-make') => (new MockBirthCertificateService())->fields(),
+            default => [],
+        };
 
         $id = $this->services->createService([
             'category_id' => $this->categoryId,
@@ -409,6 +454,18 @@ final class AutoGenerateTest extends Unit
             ->execute();
     }
 
+    /**
+     * Pages in an mPDF document, read from its page-tree root.
+     *
+     * A whole PDF parser is not worth it here, but the page count is: a
+     * certificate that renders "successfully" as fifty pages looks fine to
+     * every byte-level assertion and is unusable to a customer.
+     */
+    private static function pdfPageCount(string $pdf): int
+    {
+        return preg_match('#/Type\s*/Pages\b.*?/Count\s+(\d+)#s', $pdf, $m) ? (int) $m[1] : 0;
+    }
+
     /** @return string[] absolute paths of everything under the deliverable root */
     private function storedFiles(): array
     {
@@ -447,6 +504,25 @@ final class AutoGenerateTest extends Unit
             'blood_group' => 'B+',
             'issue_date' => '11/03/1994',
             'full_address' => 'বাসা ১২, ঢাকা',
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function birthScalars(): array
+    {
+        return [
+            'name_bn' => 'মোছাঃ সুমাইয়া আক্তার',
+            'name_en' => 'Sumaiya Akter',
+            'sex' => 'নারী',
+            'birth_date' => '2001-10-23',
+            'father_name_bn' => 'মোঃ আব্দুল করিম',
+            'father_name_en' => 'Abdul Karim',
+            'mother_name_bn' => 'মোছাঃ রহিমা বেগম',
+            'mother_name_en' => 'Rahima Begum',
+            'district_bn' => 'ঢাকা',
+            'district_en' => 'Dhaka',
+            'permanent_address_bn' => 'মিরপুর, ঢাকা',
+            'permanent_address_en' => 'Mirpur, Dhaka',
         ];
     }
 

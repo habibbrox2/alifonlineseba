@@ -1,0 +1,184 @@
+{% extends 'layouts/dashboard.twig' %}
+
+{% block title %}BDRIS জন্ম তথ্য অনুসন্ধান — Admin{% endblock %}
+
+{% block dashboard_content %}
+{% include 'components/page-header.twig' with {
+    title: 'BDRIS জন্ম তথ্য অনুসন্ধান',
+    description: 'সরকারি জন্ম নিবন্ধন যাচাই পোর্টাল থেকে ১৭ ডিজিট নম্বর ও জন্মতারিখ দিয়ে তথ্য এনে সনদ তৈরি করুন',
+} %}
+
+{% if order %}
+    <div class="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-info-200 bg-info-50 px-4 py-3 text-sm text-info-800">
+        {{ icon('receipt-text', 'w-4 h-4 shrink-0') }}
+        <span>
+            তৈরি হওয়া সনদ <strong>অর্ডার #{{ order.id }}</strong>
+            (<span class="font-mono text-xs">{{ order.reference }}</span>) এ যুক্ত হবে।
+        </span>
+        <a href="/admin/orders/{{ order.id }}" class="btn btn-ghost btn-sm ml-auto">
+            {{ icon('arrow-left', 'w-4 h-4') }} অর্ডার ডেস্কে ফিরুন
+        </a>
+    </div>
+{% endif %}
+
+{% if error %}
+    <div class="alert alert-danger mb-5 flex items-start gap-2">
+        {{ icon('triangle-alert', 'w-5 h-5 shrink-0') }}
+        <div>
+            <p class="font-semibold">BDRIS থেকে ক্যাপচা আনা যায়নি</p>
+            <p class="text-sm">{{ error }}</p>
+            <a href="/admin/bdris{% if order %}?order={{ order.id }}{% endif %}" class="btn btn-ghost btn-sm mt-2">
+                {{ icon('refresh-cw', 'w-4 h-4') }} আবার চেষ্টা করুন
+            </a>
+        </div>
+    </div>
+{% endif %}
+
+{% if result %}
+    <div class="card mb-5 p-4">
+        {% if result._demo is defined and result._demo %}
+            <div class="mb-4 flex items-start gap-2 rounded-lg border border-warning-200 bg-warning-50 px-3.5 py-3 text-sm text-warning-800">
+                {{ icon('flask-conical', 'w-4 h-4 shrink-0') }}
+                <span>
+                    <strong>ডেমো ডাটা</strong> — এটি কোনো প্রকৃত জন্ম নিবন্ধন রেকর্ড নয়, QA/পরীক্ষার জন্য তৈরি।
+                    এই তথ্য দিয়ে তৈরি সনদেও ডেমো নোটিশ থাকবে।
+                </span>
+            </div>
+        {% endif %}
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-semibold text-neutral-800">জন্ম নিবন্ধন রেকর্ড</h2>
+            <div class="flex flex-wrap gap-2">
+                {% if order %}
+                    <form method="post" action="/admin/bdris">
+                        <input type="hidden" name="_csrf" value="{{ csrf }}">
+                        <input type="hidden" name="do" value="attach_certificate">
+                        <input type="hidden" name="order_id" value="{{ order.id }}">
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            {{ icon('paperclip', 'w-4 h-4') }} সনদ অর্ডারে যুক্ত করুন
+                        </button>
+                    </form>
+                {% endif %}
+                <form method="post" action="/admin/bdris">
+                    <input type="hidden" name="_csrf" value="{{ csrf }}">
+                    <input type="hidden" name="do" value="certificate">
+                    <button type="submit" class="btn {{ order ? 'btn-ghost' : 'btn-primary' }} btn-sm">
+                        {{ icon('file-down', 'w-4 h-4') }} সনদ PDF ডাউনলোড
+                    </button>
+                </form>
+                <form method="post" action="/admin/bdris">
+                    <input type="hidden" name="_csrf" value="{{ csrf }}">
+                    <input type="hidden" name="do" value="clear">
+                    {% if order %}<input type="hidden" name="order_id" value="{{ order.id }}">{% endif %}
+                    <button type="submit" class="btn btn-ghost btn-sm">
+                        {{ icon('search', 'w-4 h-4') }} নতুন অনুসন্ধান
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        {% set labels = {
+            'registration_number': 'জন্ম নিবন্ধন নম্বর',
+            'registration_date': 'নিবন্ধনের তারিখ',
+            'issuance_date': 'ইস্যুর তারিখ',
+            'registration_office': 'নিবন্ধন অফিস',
+            'name_bn': 'নাম (বাংলা)',
+            'name_en': 'Name (English)',
+            'birth_date': 'জন্ম তারিখ',
+            'sex_en': 'লিঙ্গ / Sex',
+            'father_name_bn': 'পিতার নাম (বাংলা)',
+            'father_name_en': 'Father (English)',
+            'mother_name_bn': 'মাতার নাম (বাংলা)',
+            'mother_name_en': 'Mother (English)',
+            'place_of_birth_bn': 'জন্মস্থান (বাংলা)',
+            'place_of_birth_en': 'Place of Birth (English)',
+            'office_location_en': 'অফিসের ঠিকানা',
+            'union_en': 'ইউনিয়ন',
+            'upazila_en': 'উপজেলা',
+            'district_en': 'জেলা',
+        } %}
+        <div class="overflow-x-auto">
+            <table class="table-base">
+                <tbody>
+                    {% for key, value in result %}
+                        {% if value and not (key starts with '_') %}
+                            <tr>
+                                <th class="w-56 text-left">{{ labels[key] ?? key }}</th>
+                                <td>{{ value }}</td>
+                            </tr>
+                        {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="mt-3 text-xs text-neutral-500">
+            {{ icon('shield-check', 'inline w-3.5 h-3.5') }}
+            তথ্যটি শুধু এই সেশনে রাখা হয়েছে — ডাটাবেজে সংরক্ষণ করা হয় না।
+        </p>
+    </div>
+{% elseif captcha %}
+    <div class="card p-4 sm:p-6">
+        <form method="post" action="/admin/bdris" class="space-y-5">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <input type="hidden" name="do" value="lookup">
+            {% if order %}<input type="hidden" name="order_id" value="{{ order.id }}">{% endif %}
+            <input type="hidden" name="server_token" value="{{ captcha.token }}">
+            <input type="hidden" name="captcha_de_text" value="{{ captcha.captcha_de_text }}">
+
+            <div class="grid gap-5 sm:grid-cols-2">
+                <div>
+                    <label for="ubrn" class="form-label">জন্ম নিবন্ধন নম্বর (UBRN)</label>
+                    <input id="ubrn" name="ubrn" type="text" inputmode="numeric" maxlength="17"
+                           value="{{ query.ubrn|default('') }}" class="form-input" placeholder="20002611471127204" required>
+                    <p class="form-help">১৭ ডিজিটের জন্ম নিবন্ধন নম্বর।</p>
+                </div>
+                <div>
+                    <label for="birthdate" class="form-label">জন্ম তারিখ</label>
+                    <input id="birthdate" name="birthdate" type="date"
+                           value="{{ query.birthdate|default('') }}" class="form-input" required>
+                </div>
+            </div>
+
+            <div>
+                <span class="form-label">ক্যাপচা</span>
+                <div class="flex flex-wrap items-center gap-3">
+                    <img src="{{ captcha.captcha_data_uri }}" alt="BDRIS ক্যাপচা"
+                         class="rounded-lg border border-neutral-200 bg-white p-1" width="180" height="60">
+                    <input name="captcha" type="text" class="form-input sm:w-56" autocomplete="off"
+                           placeholder="ছবিতে যা দেখা যাচ্ছে" required>
+                </div>
+                <p class="form-help">ছবির অক্ষরগুলো লিখুন। ক্যাপচা একবারই ব্যবহার করা যায়।</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" class="btn btn-primary">{{ icon('search', 'w-4 h-4') }} তথ্য আনুন</button>
+                <a href="/admin/bdris{% if order %}?order={{ order.id }}{% endif %}" class="btn btn-ghost btn-sm">
+                    {{ icon('refresh-cw', 'w-4 h-4') }} নতুন ক্যাপচা
+                </a>
+            </div>
+        </form>
+    </div>
+{% endif %}
+
+{% if demoMode and not result %}
+    {# QA only: the captcha is a human step, so without this the order →
+       lookup → certificate → approve path needs a person to solve one.
+       Hidden in production by the action, and the POST refuses there too. #}
+    <div class="mt-5 rounded-xl border border-dashed border-neutral-300 bg-neutral-50 p-4">
+        <p class="flex items-center gap-2 text-sm font-semibold text-neutral-700">
+            {{ icon('flask-conical', 'w-4 h-4') }} ডেমো ডাটা দিয়ে টেস্ট করুন
+        </p>
+        <p class="mt-1 text-xs text-neutral-500">
+            BDRIS-এ কোনো অনুরোধ না করে একটি কাল্পনিক রেকর্ড লোড হয়, যাতে পুরো অর্ডার → সনদ → সম্পন্ন প্রবাহ QA করা যায়।
+            রেকর্ডের সব তথ্য কাল্পনিক। প্রোডাকশনে এই অপশন নেই।
+        </p>
+        <form method="post" action="/admin/bdris" class="mt-3">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <input type="hidden" name="do" value="demo">
+            {% if order %}<input type="hidden" name="order_id" value="{{ order.id }}">{% endif %}
+            <button type="submit" class="btn btn-ghost btn-sm">
+                {{ icon('play', 'w-4 h-4') }} ডেমো রেকর্ড লোড করুন
+            </button>
+        </form>
+    </div>
+{% endif %}
+{% endblock %}

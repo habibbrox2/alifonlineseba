@@ -64,6 +64,7 @@ final class ProviderSlugResolutionTest extends \Codeception\Test\Unit
 
             // Existing slugs — a broader new token must not have captured them.
             ['nid-make', 'mock-nid-make'],
+            ['birth-certificate-make', 'mock-birth-certificate'],
             ['nid-copy', 'mock-nid'],
             ['voter-search-by-name', 'mock-voter'],
             ['tin-certificate-full', 'mock-tin'],

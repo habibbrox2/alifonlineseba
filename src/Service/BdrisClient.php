@@ -1,0 +1,347 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service;
+
+use DOMDocument;
+use DOMXPath;
+use RuntimeException;
+
+/**
+ * Client for the government birth-registration verification portal
+ * (everify.bdris.gov.bd).
+ *
+ * The portal guards its search with a captcha, so this cannot run unattended:
+ * {@see initBirthCaptcha()} fetches the page, its hidden token and the captcha
+ * image, a person reads the image, and {@see fetchBirth()} posts the answer
+ * back with the same session cookies. That is why the only caller is the
+ * operator tool under /admin, never a customer-facing provider.
+ *
+ * The portal has no API and no documentation; the two endpoints and the table
+ * layout parsed here are what its own pages use. Everything is therefore
+ * defensive: a changed page yields "could not parse", never a half-filled
+ * certificate.
+ *
+ * Plain cURL rather than a PSR-18 client on purpose: the cookie jar is the
+ * whole mechanism, and cURL is the one HTTP client this project can rely on in
+ * production without adding a dependency. Cookies are kept per PHP session in
+ * a file under `runtime/`, outside the web root.
+ */
+final class BdrisClient
+{
+    public const BASE_URL = 'https://everify.bdris.gov.bd';
+
+    private const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
+
+    private const CONNECT_TIMEOUT = 10;
+
+    private const TIMEOUT = 30;
+
+    public function __construct(
+        private readonly string $storageDir,
+    ) {}
+
+    public static function storageDir(): string
+    {
+        return dirname(__DIR__, 2) . '/runtime/bdris';
+    }
+
+    /**
+     * Load the verification page and return what the form needs to show it.
+     *
+     * @return array{token: string, captcha_de_text: string, captcha_data_uri: string}
+     *
+     * @throws RuntimeException when the portal cannot be read
+     */
+    public function initBirthCaptcha(string $sessionId): array
+    {
+        $cookie = $this->cookieFile($sessionId);
+        $html = $this->curlGet(self::BASE_URL . '/UBRNVerification', $cookie);
+        if ($html === '') {
+            throw new RuntimeException('জন্ম নিবন্ধন যাচাই পেজ খোলা যায়নি।');
+        }
+
+        $xp = self::xpath($html);
+        $token = trim((string) $xp->evaluate("string(//input[@name='__RequestVerificationToken']/@value)"));
+        $captchaDeText = trim((string) $xp->evaluate("string(//input[@name='CaptchaDeText']/@value)"));
+
+        if ($token === '' || $captchaDeText === '') {
+            throw new RuntimeException('BDRIS পেজ থেকে টোকেন বা ক্যাপচা পাওয়া যায়নি — সাইটটি হয়তো বদলেছে।');
+        }
+
+        $image = $this->curlGet(
+            self::BASE_URL . '/DefaultCaptcha/Generate?t=' . rawurlencode($captchaDeText),
+            $cookie,
+            self::BASE_URL . '/UBRNVerification',
+        );
+        if ($image === '') {
+            throw new RuntimeException('ক্যাপচা ছবি আনা যায়নি।');
+        }
+
+        return [
+            'token' => $token,
+            'captcha_de_text' => $captchaDeText,
+            'captcha_data_uri' => 'data:image/png;base64,' . base64_encode($image),
+        ];
+    }
+
+    /**
+     * Post the UBRN, date of birth and captcha answer, and parse the record.
+     *
+     * @param string $birthDate `Y-m-d`
+     * @return array<string, string> parsed certificate fields
+     *
+     * @throws RuntimeException when the portal rejects the captcha or the
+     *                          response cannot be parsed
+     */
+    public function fetchBirth(
+        string $sessionId,
+        string $ubrn,
+        string $birthDate,
+        string $captcha,
+        string $token,
+        string $captchaDeText,
+    ): array {
+        $html = $this->curlPost(
+            self::BASE_URL . '/UBRNVerification/Search',
+            [
+                '__RequestVerificationToken' => $token,
+                'UBRN' => $ubrn,
+                'BirthDate' => $birthDate,
+                'CaptchaDeText' => $captchaDeText,
+                'CaptchaInputText' => $captcha,
+            ],
+            $this->cookieFile($sessionId),
+            self::BASE_URL . '/UBRNVerification',
+        );
+
+        $parsed = self::parseBirthHtml($html);
+        if (($parsed['registration_number'] ?? '') === '') {
+            throw new RuntimeException('জন্ম তথ্য পাওয়া যায়নি — নম্বর, জন্মতারিখ বা ক্যাপচা মেলেনি। আবার চেষ্টা করুন।');
+        }
+
+        return $parsed;
+    }
+
+    /**
+     * Pull the certificate fields out of the portal's result page.
+     *
+     * The page is a set of plain tables. The first table carries the
+     * registration/issuance dates, the birth number, the date of birth and
+     * the sex; the second carries names and places as Bangla/English pairs.
+     * Everything is optional except the registration number, which is what
+     * tells a real result apart from the search form being echoed back.
+     *
+     * @return array<string, string>
+     */
+    public static function parseBirthHtml(string $html): array
+    {
+        if (trim($html) === '') {
+            return [];
+        }
+
+        $xp = self::xpath($html);
+        $fields = [];
+
+        $tables = $xp->query('//table[contains(@class,"table")]');
+        if ($tables === false) {
+            return [];
+        }
+
+        if ($tables->length >= 1) {
+            $rows = [];
+            foreach ($tables->item(0)->getElementsByTagName('tr') as $tr) {
+                $row = [];
+                foreach ($tr->getElementsByTagName('td') as $td) {
+                    $row[] = trim((string) preg_replace('/\s+/', ' ', $td->textContent));
+                }
+                $rows[] = $row;
+            }
+
+            if (isset($rows[2])) {
+                $fields['registration_date'] = self::isoDate($rows[2][0] ?? '');
+                $fields['registration_office'] = trim((string) ($rows[2][1] ?? ''));
+                $fields['issuance_date'] = self::isoDate($rows[2][2] ?? '');
+            }
+
+            if (isset($rows[4])) {
+                $fields['birth_date'] = self::isoDate($rows[4][0] ?? '');
+                $fields['registration_number'] = preg_replace('/\D/', '', (string) ($rows[4][1] ?? '')) ?? '';
+                $fields['sex_en'] = trim((string) ($rows[4][2] ?? ''));
+            }
+        }
+
+        if ($tables->length >= 2) {
+            foreach ($tables->item(1)->getElementsByTagName('tr') as $tr) {
+                $tds = $tr->getElementsByTagName('td');
+                if ($tds->length < 4) {
+                    continue;
+                }
+
+                $label = strtolower(trim((string) $tds->item(2)->textContent));
+                $label = str_replace(["'", '’'], '', $label);
+                $valueEn = trim((string) $tds->item(3)->textContent);
+                $valueBn = trim((string) $tds->item(1)->textContent);
+
+                switch ($label) {
+                    case 'registered person name':
+                        $fields['name_en'] = $valueEn;
+                        $fields['name_bn'] = $valueBn;
+                        break;
+                    case 'place of birth':
+                        $fields['place_of_birth_en'] = $valueEn;
+                        $fields['place_of_birth_bn'] = $valueBn;
+                        break;
+                    case 'father name':
+                    case 'fathers name':
+                        $fields['father_name_en'] = $valueEn;
+                        $fields['father_name_bn'] = $valueBn;
+                        break;
+                    case 'mother name':
+                    case 'mothers name':
+                        $fields['mother_name_en'] = $valueEn;
+                        $fields['mother_name_bn'] = $valueBn;
+                        break;
+                }
+            }
+        }
+
+        $location = $xp->query('//p[contains(.,"Location of the Register office")]');
+        if ($location !== false && $location->length > 0) {
+            if (preg_match('/:\s*(.+?)\./', $location->item(0)->textContent, $m)) {
+                $place = trim($m[1]);
+                $fields['office_location_en'] = $place . '.';
+
+                $parts = array_map('trim', explode(',', $place));
+                if (count($parts) >= 3) {
+                    $fields['district_en'] = (string) array_pop($parts);
+                    $fields['upazila_en'] = (string) array_pop($parts);
+                    $fields['union_en'] = implode(', ', $parts);
+                }
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * GET a page, keeping cookies in the session's jar.
+     *
+     * @return string body, or '' on a transport/HTTP failure
+     */
+    private function curlGet(string $url, string $cookieFile, ?string $referer = null): string
+    {
+        $handle = $this->handle($url, $cookieFile, $referer);
+        curl_setopt($handle, CURLOPT_HTTPGET, true);
+        $body = curl_exec($handle);
+        $this->assertResult($handle, $body);
+        @chmod($cookieFile, 0o600);
+
+        return (string) $body;
+    }
+
+    /**
+     * POST a form-encoded body with the same cookie jar.
+     *
+     * @param array<string, string> $fields
+     */
+    private function curlPost(string $url, array $fields, string $cookieFile, ?string $referer = null): string
+    {
+        $handle = $this->handle($url, $cookieFile, $referer);
+        curl_setopt($handle, CURLOPT_POST, true);
+        curl_setopt($handle, CURLOPT_POSTFIELDS, http_build_query($fields));
+        $body = curl_exec($handle);
+        $this->assertResult($handle, $body);
+        @chmod($cookieFile, 0o600);
+
+        return (string) $body;
+    }
+
+    /** @return \CurlHandle */
+    private function handle(string $url, string $cookieFile, ?string $referer)
+    {
+        if (!function_exists('curl_init')) {
+            throw new RuntimeException('সার্ভারে cURL ইনস্টল করা নেই — BDRIS সংযোগ সম্ভব নয়।');
+        }
+
+        $dir = dirname($cookieFile);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0o750, true);
+        }
+
+        $handle = curl_init($url);
+        curl_setopt_array($handle, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 3,
+            CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT,
+            CURLOPT_TIMEOUT => self::TIMEOUT,
+            CURLOPT_COOKIEJAR => $cookieFile,
+            CURLOPT_COOKIEFILE => $cookieFile,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_HTTPHEADER => [
+                'Origin: ' . self::BASE_URL,
+                'Referer: ' . ($referer ?? self::BASE_URL . '/'),
+                'User-Agent: ' . self::USER_AGENT,
+            ],
+        ]);
+
+        return $handle;
+    }
+
+    private function assertResult($handle, string|bool $body): void
+    {
+        $status = (int) curl_getinfo($handle, CURLINFO_HTTP_CODE);
+        $error = curl_error($handle);
+        curl_close($handle);
+
+        if ($body === false || $status >= 400) {
+            throw new RuntimeException(sprintf(
+                'BDRIS সার্ভারে সংযোগ ব্যর্থ (HTTP %d%s)।',
+                $status,
+                $error !== '' ? ' — ' . $error : '',
+            ));
+        }
+    }
+
+    private function cookieFile(string $sessionId): string
+    {
+        return rtrim($this->storageDir, '/\\') . DIRECTORY_SEPARATOR . hash('sha256', $sessionId) . '.txt';
+    }
+
+    private static function xpath(string $html): DOMXPath
+    {
+        $doc = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $doc->loadHTML('<?xml encoding="utf-8" ?>' . $html);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        return new DOMXPath($doc);
+    }
+
+    /** A date the portal prints in any of its shapes, as `Y-m-d`. */
+    private static function isoDate(string $value): string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return '';
+        }
+
+        // The portal prints day-first dates ("02/01/2020" is 2 January in
+        // Bangladesh). strtotime() reads that slash form as American
+        // month-first, so the unambiguous shapes are tried explicitly first.
+        foreach (['d/m/Y', 'd-m-Y', 'Y-m-d'] as $format) {
+            $date = \DateTimeImmutable::createFromFormat('!' . $format, $value);
+            if ($date !== false && $date->format($format) === $value) {
+                return $date->format('Y-m-d');
+            }
+        }
+
+        $timestamp = strtotime($value);
+
+        return $timestamp === false ? '' : date('Y-m-d', $timestamp);
+    }
+}

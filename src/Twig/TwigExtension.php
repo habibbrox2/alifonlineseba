@@ -252,6 +252,10 @@ final class TwigExtension extends AbstractExtension
             // the template cannot know (order metadata mixes text, numbers and
             // dates in one loop).
             new TwigFilter('displaydate', [$this, 'displayDate']),
+            // The imported BDRIS certificate template calls `|bn` on the
+            // Bangla address so its digits print as Bangla numerals. The
+            // template is kept unmodified, so the filter lives here.
+            new TwigFilter('bn', [$this, 'banglaDigits']),
             // Ledger entry type, as a word and as a badge. Two filters rather
             // than one returning HTML, so a type can be used as text (in an
             // <option>, an aria-label) without escaping surprises.
@@ -345,6 +349,26 @@ final class TwigExtension extends AbstractExtension
     public function displayDate(mixed $value): string
     {
         return ServiceDate::display($value);
+    }
+
+    /**
+     * A value's English digits as Bangla numerals; everything else untouched.
+     *
+     * Non-scalars become an empty string rather than an error: the filter is
+     * applied to stored, hand-editable data whose type the template cannot
+     * know.
+     */
+    public function banglaDigits(mixed $value): string
+    {
+        if (!is_scalar($value)) {
+            return '';
+        }
+
+        return str_replace(
+            ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+            ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'],
+            (string) $value,
+        );
     }
 
     public function bngDate(?string $date): string

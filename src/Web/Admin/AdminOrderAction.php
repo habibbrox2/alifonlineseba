@@ -6,6 +6,7 @@ namespace App\Web\Admin;
 
 use App\Auth\Identity;
 use App\Repository\ServiceOrderRepository;
+use App\Repository\ServiceRepository;
 use App\Repository\UserRepository;
 use App\Service\DeliverableStorage;
 use App\Service\ServiceRequestAdminService;
@@ -57,6 +58,7 @@ final readonly class AdminOrderAction
         private ServiceRequestAdminService $service,
         private DeliverableStorage $deliverables,
         private SessionInterface $session,
+        private ServiceRepository $services,
     ) {}
 
     public function __invoke(ServerRequestInterface $request, CurrentRoute $route): ResponseInterface
@@ -139,18 +141,31 @@ final readonly class AdminOrderAction
     {
         $metadata = ServiceOrderRepository::metadata($row);
         $claimedBy = $row['claimed_by'] === null ? null : (int) $row['claimed_by'];
+        $canDecide = $claimedBy === null || $claimedBy === $identity->id;
 
         return $this->view->render('site/admin/order.twig', [
             'order' => $row,
             'user' => $this->users->findById((int) $row['user_id']),
             'metadata' => $metadata,
+            // The BDRIS lookup is only offered for a birth service, and only
+            // with the answers the customer already gave, so the operator does
+            // not retype a 17-digit number off the screen.
+            'bdrisLink' => self::bdrisLink(
+                $row,
+                $metadata,
+                $this->services->findServiceById((int) ($row['service_id'] ?? 0)),
+            ),
             'resultEntries' => StatusPresenter::resultEntries(
                 is_array($metadata['result'] ?? null) ? $metadata['result'] : null,
             ),
             'statuses' => StatusPresenter::REQUEST_STATUSES,
             // The single decision that moves money. Everything else on this
             // page is either information or the evidence for this.
-            'canDecide' => $claimedBy === null || $claimedBy === $identity->id,
+            'canDecide' => $canDecide,
+            // Processing + an attached file is the state after the BDRIS
+            // lookup and the certificate hand-over; the summary puts those
+            // facts and the one remaining button at the top of the page.
+            'readySummary' => self::readySummary($row, $canDecide),
             'claimer' => $claimedBy === null ? null : $this->users->findById($claimedBy),
             'approver' => $row['approved_by'] === null
                 ? null
@@ -172,5 +187,63 @@ final readonly class AdminOrderAction
             'acceptTypes' => '.' . implode(',.', DeliverableStorage::ALLOWED_EXTENSIONS),
             'identity' => $identity,
         ]);
+    }
+
+    /**
+     * Whether the desk should open with the "ready to finish" summary.
+     *
+     * The state it describes is exactly "an operator has started this order
+     * and the file the customer paid for is attached": processing, a
+     * deliverable, and a decision this admin is allowed to make. Derived from
+     * the row rather than remembered in a one-shot flag, so a reload shows the
+     * same summary and nothing has to survive between requests.
+     *
+     * Public and static so the rule can be tested without the page.
+     *
+     * @param array<string, mixed> $order
+     */
+    public static function readySummary(array $order, bool $canDecide): bool
+    {
+        return $canDecide
+            && (string) ($order['status'] ?? '') === StatusPresenter::PROCESSING
+            && (string) ($order['deliverable_path'] ?? '') !== '';
+    }
+
+    /**
+     * The BDRIS lookup URL for this order, or null when it is not a birth
+     * service.
+     *
+     * The customer's own answers are carried across as query parameters the
+     * lookup page already understands: `nid_number` is where the 17-digit
+     * UBRN is typed for a birth application, and the date is stored as
+     * `Y-m-d`, which is exactly what an `<input type="date">` wants back.
+     *
+     * Static and public so the mapping can be tested without standing up the
+     * whole page.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, mixed> $metadata
+     * @param array<string, mixed>|null $service
+     */
+    public static function bdrisLink(array $row, array $metadata, ?array $service): ?string
+    {
+        $slug = (string) ($service['slug'] ?? '');
+        if ($slug === '' || !str_contains($slug, 'birth')) {
+            return null;
+        }
+
+        $input = is_array($metadata['input'] ?? null) ? $metadata['input'] : [];
+        $ubrn = preg_replace('/\D/', '', (string) ($input['nid_number'] ?? $input['ubrn'] ?? $input['birth_id'] ?? '')) ?? '';
+        $birthdate = trim((string) ($input['date_of_birth'] ?? $input['birth_date'] ?? ''));
+
+        $query = ['order' => (int) ($row['id'] ?? 0)];
+        if ($ubrn !== '') {
+            $query['ubrn'] = $ubrn;
+        }
+        if ($birthdate !== '') {
+            $query['birthdate'] = $birthdate;
+        }
+
+        return '/admin/bdris?' . http_build_query($query);
     }
 }

@@ -387,6 +387,11 @@ final class QrEncoderTest extends Unit
         assertStringNotContainsString('<text', $svg);
         assertStringContainsString('xmlns="http://www.w3.org/2000/svg"', $svg);
         assertStringContainsString('shape-rendering="crispEdges"', $svg);
+        // The path is consumed by a browser and by mPDF, both of which reject
+        // an unknown command outright (a `d7` instead of `h7` silently drops
+        // the whole symbol). Runs are the only shapes drawn here.
+        preg_match('/<path[^>]* d="([^"]*)"/', $svg, $pathMatch);
+        assertMatchesRegularExpression('/^[MHhVvZz0-9\s-]+$/', $pathMatch[1] ?? '', 'only the run commands may appear');
         assertMatchesRegularExpression(
             '/^<svg [^>]*width="(\d+)" height="\1" viewBox="0 0 (\d+) \2"/',
             $svg
@@ -431,8 +436,8 @@ final class QrEncoderTest extends Unit
     private static function shiftPath(string $path, int $by): string
     {
         return preg_replace_callback(
-            '/M(\d+) (\d+)d(\d+)/',
-            static fn (array $m): string => 'M' . ((int) $m[1] + $by) . ' ' . ((int) $m[2] + $by) . 'd' . $m[3],
+            '/M(\d+) (\d+)h(\d+)/',
+            static fn (array $m): string => 'M' . ((int) $m[1] + $by) . ' ' . ((int) $m[2] + $by) . 'h' . $m[3],
             $path
         ) ?? $path;
     }

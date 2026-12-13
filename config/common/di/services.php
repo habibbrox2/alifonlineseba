@@ -14,6 +14,7 @@ use App\Repository\BotConnectionRepository;
 use App\Repository\DeviceRepository;
 use App\Repository\RoleRankRepository;
 use App\Service\AppReleaseService;
+use App\Service\BdrisClient;
 use App\Service\PermissionService;
 use App\Service\ScraperApiService;
 use App\Twig\PermissionExtension;
@@ -46,6 +47,11 @@ return [
         $uriFactory,
         $_ENV['SCRAPERAPI_KEY'] ?? '',
     ),
+
+    // BDRIS keeps its captcha session in cookies, and the storage directory
+    // lives under runtime/, outside the web root, so the container cannot
+    // infer it. The client itself uses cURL; no PSR-18 plumbing is involved.
+    BdrisClient::class => static fn (): BdrisClient => new BdrisClient(BdrisClient::storageDir()),
 
     // `ReceiptStorage` takes a filesystem path, which the container cannot infer,
     // so it is built through its own factory rather than autowired.

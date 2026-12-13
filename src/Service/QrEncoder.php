@@ -197,7 +197,7 @@ final class QrEncoder
                 }
                 $runLength = $x - $runStart;
                 $path .= 'M' . ($runStart + $border) . ' ' . ($y + $border)
-                    . 'd' . $runLength . 'v1h-' . $runLength . 'z';
+                    . 'h' . $runLength . 'v1h-' . $runLength . 'z';
             }
         }
 

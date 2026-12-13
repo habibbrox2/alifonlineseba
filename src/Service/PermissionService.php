@@ -194,6 +194,9 @@ final class PermissionService
             'admin-categories-delete' => $this->can($identity, 'categories', 'delete'),
             'admin-referrals' => $this->can($identity, 'referrals', 'view'),
             'admin-referrals-manage' => $this->can($identity, 'referrals', 'manage'),
+            // The BDRIS lookup prints a real registration record, so it is
+            // an operator capability, not a separate permission family.
+            'admin-bdris' => $this->can($identity, 'orders', 'view'),
             'admin-transactions' => $this->can($identity, 'finance', 'view_ledger'),
             default => false,
         };
