@@ -1,0 +1,107 @@
+name: PHP Tests
+
+# Runs the in-process Codeception suites on every PHP change. The Web suite
+# is deliberately absent: it drives a real server through PhpBrowser, and a
+# workflow that has to boot one is better written once the in-process suites
+# are green.
+#
+# Android and TWA changes have their own workflows; a docs-only change is not
+# worth a runner.
+
+on:
+  pull_request:
+    paths-ignore:
+      - 'android-admin/**'
+      - 'twa/**'
+      - 'docs/**'
+      - '**/*.md'
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'android-admin/**'
+      - 'twa/**'
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: php-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Codeception (Unit, Console, Functional)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: al_seba_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      APP_ENV: test
+      APP_DEBUG: 'false'
+      APP_URL: http://127.0.0.1:8080
+      DB_DSN: 'mysql:host=127.0.0.1;port=3306;dbname=al_seba_test;charset=utf8mb4'
+      DB_USERNAME: root
+      DB_PASSWORD: root
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, openssl, curl, gd, zip
+          coverage: none
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Install front-end dependencies
+        run: npm ci
+
+      # Several tests read the compiled CSS and the Lucide sprite, and both
+      # are build artefacts that are not committed.
+      - name: Build assets
+        run: npm run build
+
+      # Throwaway values for the two features that switch themselves off when
+      # their key is missing. Generated per run rather than committed: a real
+      # key in a public workflow is a leak, and a hard-coded fake one is a
+      # scanner finding waiting to happen. Only the KEY= lines belong in
+      # $GITHUB_ENV; the script also prints prose.
+      - name: Generate throwaway keys
+        run: |
+          php scripts/generate-vapid-keys.php mailto:ci@example.com | grep -E '^VAPID_' >> "$GITHUB_ENV"
+          echo "APP_KEY=$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+
+      - name: Migrate the database
+        run: php yii migrate:up --no-interaction
+
+      - name: Seed the catalogue and accounts
+        run: php yii app:seed
+
+      - name: Run the test suites
+        run: vendor/bin/codecept run Unit,Console,Functional --no-colors
