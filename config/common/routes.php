@@ -19,6 +19,7 @@ use App\Web\Account\ReferralsAction;
 use App\Web\Account\ServiceHistoryAction;
 use App\Web\Account\TransactionsAction;
 use App\Web\Admin\AdminCategoriesAction;
+use App\Web\Admin\AdminBdrisAction;
 use App\Web\Admin\AdminDashboardAction;
 use App\Web\Admin\AdminLogsAction;
 use App\Web\Admin\AdminNotificationsAction;
@@ -271,6 +272,10 @@ return [
             // this is where an operator spends their day.
             Route::methods(['GET', 'POST'], '/orders')->action(AdminOrdersAction::class)->name('admin-orders'),
             Route::methods(['GET', 'POST'], '/orders/{id}')->action(AdminOrderAction::class)->name('admin-order'),
+            // The captcha-guarded BDRIS lookup and certificate printer. An
+            // operator tool, not a customer service: the portal needs a human
+            // to read its captcha and the record is somebody's real data.
+            Route::methods(['GET', 'POST'], '/bdris')->action(AdminBdrisAction::class)->name('admin-bdris'),
             // The old combined page. Kept as a redirect rather than deleted so
             // a bookmark, a stored notification link or a chat message from
             // before this change still lands somewhere real.

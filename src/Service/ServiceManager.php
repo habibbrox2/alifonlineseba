@@ -15,6 +15,7 @@ use App\Repository\ServiceSubmissionRepository;
 use App\Repository\TransactionRepository;
 use App\Repository\UserRepository;
 use App\ServiceProvider\MockBanglaConverterService;
+use App\ServiceProvider\MockBirthCertificateService;
 use App\ServiceProvider\MockDigitalFileService;
 use App\ServiceProvider\MockLocalGovService;
 use App\ServiceProvider\MockNidMakeService;
@@ -102,10 +103,21 @@ final class ServiceManager
          */
         private readonly ?NidMakePdfRenderer $cards = null,
         private readonly ?DeliverableStorage $deliverables = null,
+        /**
+         * The second auto-generating document type.
+         *
+         * Appended after `$deliverables` on purpose: every existing caller
+         * passes its arguments positionally, and a new parameter in the middle
+         * would silently shift the storage into the wrong slot. Optional for
+         * the same reason as `$cards` — a manager built by a test that never
+         * settles a birth order does not need a certificate renderer.
+         */
+        private readonly ?BirthCertificatePdfRenderer $birthCertificates = null,
     ) {
         $mocks = [
             new MockNidService(),
             new MockNidMakeService(),
+            new MockBirthCertificateService(),
             new MockVoterService(),
             new MockTinService(),
             new MockTeletalkPaymentService(),
@@ -139,6 +151,13 @@ final class ServiceManager
         // first — otherwise this service would resolve to the plain NID lookup.
         if (str_contains($slug, 'nid-make')) {
             return $this->providers['mock-nid-make'];
+        }
+        // The certificate generator, matched before the generic `birth`
+        // services: `birth-certificate-clone` is a BDRIS lookup that stays on
+        // the NID provider, while `birth-certificate-make` typesets a
+        // certificate from the customer's own answers.
+        if (str_contains($slug, 'birth-certificate-make')) {
+            return $this->providers['mock-birth-certificate'];
         }
         if (str_contains($slug, 'nid')) {
             return $this->providers['mock-nid'];
@@ -746,7 +765,9 @@ final class ServiceManager
      */
     public function settleAutoOrders(array $orders): void
     {
-        if ($this->cards === null || $this->deliverables === null) {
+        // The renderer is chosen per order, so the only thing that must exist
+        // up front is somewhere to put the finished file.
+        if ($this->deliverables === null) {
             return;
         }
 
@@ -781,6 +802,11 @@ final class ServiceManager
             return;
         }
 
+        $renderer = $this->rendererFor($provider->key());
+        if ($renderer === null) {
+            return;
+        }
+
         $result = $provider->execute($input);
         if (!$result->success) {
             // Leave it `processing`: a card that will not render is worth a
@@ -812,11 +838,11 @@ final class ServiceManager
         );
 
         try {
-            $pdf = $this->cards->render($input, [
+            $pdf = $renderer->render($input, [
                 'reference' => (string) ($row['reference'] ?? ''),
                 'generated_at' => date('d/m/Y h:i A'),
             ]);
-            $stored = $this->deliverables->store(self::syntheticUpload($pdf, $this->cardFilename($row)), $id);
+            $stored = $this->deliverables->store(self::syntheticUpload($pdf, $this->outputFilename($row, $provider->key())), $id);
         } catch (\Throwable $e) {
             if ($claimed) {
                 // Put it back the way it was so the next tick retries, rather
@@ -864,11 +890,27 @@ final class ServiceManager
     }
 
     /** A download name built from the reference, so no user text reaches a header. */
-    private function cardFilename(array $row): string
+    private function outputFilename(array $row, string $providerKey): string
     {
         $reference = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($row['reference'] ?? ''));
+        $prefix = $providerKey === 'mock-birth-certificate' ? 'birth-certificate-' : 'nid-card-';
 
-        return 'nid-card-' . ($reference === '' ? 'order' : $reference) . '.pdf';
+        return $prefix . ($reference === '' ? 'order' : $reference) . '.pdf';
+    }
+
+    /**
+     * The renderer that turns this provider's answers into a document.
+     *
+     * Null when the provider generates automatically but no renderer was
+     * wired for it: the order then stays `processing` rather than being
+     * completed with nothing to download.
+     */
+    private function rendererFor(string $providerKey): ?ServiceDocumentRenderer
+    {
+        return match ($providerKey) {
+            'mock-birth-certificate' => $this->birthCertificates,
+            default => $this->cards,
+        };
     }
 
     /**

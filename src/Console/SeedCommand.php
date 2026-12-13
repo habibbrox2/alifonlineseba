@@ -220,6 +220,7 @@ final class SeedCommand extends Command
             ['call-list-cdr', 'কল ও এসএমএস লিস্ট (৩ ও ৬ মাস)', 'call-sms-list-cdr', 1300, 'phone-call', 'CDR PDF', '৩ থেকে ৬ মাসের ইনকামিং-আউটগোয়িং কল ও মেসেজ রেকর্ড (CDR PDF)।'],
 
             // জন্ম নিবন্ধন
+            ['birth-registration', 'জন্ম নিবন্ধন সনদ তৈরি', 'birth-certificate-make', 20, 'file-check', 'অটোমেটিক PDF', 'নাম, জন্মতারিখ ও পিতা-মাতার তথ্য দিয়ে বাংলা/ইংরেজি জন্ম নিবন্ধন সনদ তৈরি করুন।'],
             ['birth-registration', 'জন্মনিবন্ধন ক্লোন কপি', 'birth-certificate-clone', 15, 'file-check', 'অটোমেটিক', '১৭ ডিজিট নম্বর ও জন্মতারিখ দিয়ে ইনস্ট্যান্ট জন্মনিবন্ধন সনদ সার্চ ও প্রিন্ট।'],
 
             // পাসপোর্ট ও BMET

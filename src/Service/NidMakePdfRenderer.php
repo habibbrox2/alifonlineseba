@@ -30,7 +30,7 @@ use Twig\Environment as TwigEnvironment;
  * template can rely on every variable being printable rather than each `{{ }}`
  * having to defend itself.
  */
-final class NidMakePdfRenderer
+final class NidMakePdfRenderer implements ServiceDocumentRenderer
 {
     /**
      * Form fields the card template reads, in the order it reads them.

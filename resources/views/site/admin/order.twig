@@ -65,6 +65,45 @@
     </div>
 {% endif %}
 
+{% if readySummary %}
+    {# The one-screen answer to "where does this order stand": started,
+       file attached, and only the money decision left. It is drawn above the
+       full decision form on purpose — an operator who just handed the file
+       over should not have to scroll past the customer's details to finish. #}
+    <div class="mb-5 overflow-hidden rounded-xl border border-success-200 bg-success-50">
+        <div class="flex flex-wrap items-center gap-3 px-4 py-3">
+            {{ icon('check-circle', 'w-5 h-5 shrink-0 text-success-600') }}
+            <div class="min-w-0">
+                <p class="text-sm font-semibold text-success-800">অর্ডারটি সম্পন্ন করার জন্য প্রস্তুত</p>
+                <p class="text-xs text-success-700">
+                    ফাইল যুক্ত হয়েছে · অবস্থা: প্রসেসিং · অনুমোদন করলে {{ order.amount|money }} আপনার ব্যালেন্সে যোগ হবে
+                </p>
+            </div>
+            <form method="post" action="/admin/orders/{{ order.id }}" class="ml-auto">
+                <input type="hidden" name="_csrf" value="{{ csrf }}">
+                <input type="hidden" name="do" value="approve">
+                <button type="submit" class="btn btn-primary btn-sm">
+                    {{ icon('badge-check', 'w-4 h-4') }} এক ক্লিকে সম্পন্ন করুন
+                </button>
+            </form>
+        </div>
+        <dl class="grid gap-x-6 gap-y-1 border-t border-success-200/70 px-4 py-3 text-xs sm:grid-cols-3">
+            <div>
+                <dt class="text-success-700">ইউজার</dt>
+                <dd class="font-medium text-success-900">{{ user.username ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-success-700">সার্ভিস</dt>
+                <dd class="font-medium text-success-900">{{ metadata.service_name ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="text-success-700">রেফারেন্স</dt>
+                <dd class="font-mono font-medium text-success-900">{{ order.reference }}</dd>
+            </div>
+        </dl>
+    </div>
+{% endif %}
+
 <div class="grid gap-6 lg:grid-cols-2">
     <!-- What was ordered -->
     <div class="space-y-6">
@@ -129,6 +168,20 @@
                             </div>
                         {% endfor %}
                     </dl>
+                </div>
+            {% endif %}
+
+            {% if bdrisLink %}
+                <div class="mt-4 rounded-lg border border-info-200 bg-info-50 px-3.5 py-3 text-sm text-info-800">
+                    <p class="flex items-center gap-2 font-semibold">
+                        {{ icon('search', 'w-4 h-4') }} BDRIS থেকে জন্ম তথ্য
+                    </p>
+                    <p class="mt-1 text-xs text-info-700">
+                        গ্রাহকের দেওয়া নম্বর ও জন্মতারিখ আগেই পূরণ করা থাকবে। লুকআপ শেষে সনদটি এই অর্ডারে যুক্ত করা যাবে।
+                    </p>
+                    <a href="{{ bdrisLink }}" class="btn btn-sm btn-primary mt-2">
+                        {{ icon('external-link', 'w-4 h-4') }} BDRIS লুকআপ খুলুন
+                    </a>
                 </div>
             {% endif %}
 

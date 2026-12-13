@@ -47,6 +47,9 @@
         {% if can_access(identity, 'admin-orders') %}
             {% set adminManagement = adminManagement|merge([{ label: 'সার্ভিস অর্ডার', href: '/admin/orders', icon: 'inbox' }]) %}
         {% endif %}
+        {% if can_access(identity, 'admin-bdris') %}
+            {% set adminManagement = adminManagement|merge([{ label: 'BDRIS জন্ম তথ্য', href: '/admin/bdris', icon: 'search' }]) %}
+        {% endif %}
 
         {% if can_access(identity, 'admin-ledger') %}
             {% set adminFinance = adminFinance|merge([{ label: 'আমার হিসাব', href: '/admin/ledger', icon: 'receipt' }]) %}
