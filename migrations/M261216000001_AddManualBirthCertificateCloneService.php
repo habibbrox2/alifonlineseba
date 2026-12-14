@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+use Yiisoft\Db\Migration\MigrationBuilder;
+use Yiisoft\Db\Migration\RevertibleMigrationInterface;
+
+/**
+ * Add manual-entry birth certificate clone service.
+ *
+ * The existing 'birth-certificate-clone' slug is a seeded mock (NID-based)
+ * service and is intentionally not modified. This migration adds a separate
+ * manual form-entry clone service under a non-conflicting slug.
+ */
+final class M261216000001_AddManualBirthCertificateCloneService implements RevertibleMigrationInterface
+{
+    public function up(MigrationBuilder $b): void
+    {
+        $now = date('Y-m-d H:i:s');
+
+        $categoryId = (int) (new \Yiisoft\Db\Query\Query($b->getDb()))
+            ->select('id')
+            ->from('{{%service_category}}')
+            ->where(['slug' => 'birth-registration'])
+            ->limit(1)
+            ->scalar();
+
+        if ($categoryId <= 0) {
+            $categoryId = (int) (new \Yiisoft\Db\Query\Query($b->getDb()))
+                ->select('id')
+                ->from('{{%service_category}}')
+                ->orderBy(['id' => SORT_ASC])
+                ->limit(1)
+                ->scalar();
+        }
+
+        // Fresh DB before seed: categories do not exist yet; seed creates this service.
+        if ($categoryId <= 0) {
+            return;
+        }
+
+        $b->upsert('{{%service}}', [
+            'category_id' => $categoryId,
+            'name' => 'জন্ম নিবন্ধন সনদ ক্লোন (ম্যানুয়াল)',
+            'slug' => 'birth-certificate-manual-clone',
+            'description' => 'জন্ম নিবন্ধন সনদের ক্লোন/ডুপ্লিকেট তৈরি করুন। সব তথ্য ম্যানুয়ালি দিয়ে PDF ডাউনলোড করুন।',
+            'icon' => 'refresh-cw',
+            'badge' => null,
+            'service_type' => 'manual',
+            'form_fields' => json_encode([
+                ['name' => 'registration_number', 'required' => true, 'label' => 'জন্ম নিবন্ধন নম্বর'],
+                ['name' => 'birth_date', 'required' => true, 'label' => 'জন্ম তারিখ'],
+                ['name' => 'name_bn', 'required' => true, 'label' => 'নাম (বাংলা)'],
+                ['name' => 'name_en', 'required' => true, 'label' => 'Name (English)'],
+                ['name' => 'father_name_bn', 'required' => true, 'label' => 'পিতার নাম (বাংলা)'],
+                ['name' => 'father_name_en', 'required' => true, 'label' => 'Father (English)'],
+                ['name' => 'mother_name_bn', 'required' => true, 'label' => 'মাতার নাম (বাংলা)'],
+                ['name' => 'mother_name_en', 'required' => true, 'label' => 'Mother (English)'],
+                ['name' => 'district_bn', 'required' => true, 'label' => 'জেলা (বাংলা)'],
+                ['name' => 'district_en', 'required' => true, 'label' => 'District (English)'],
+                ['name' => 'permanent_address_bn', 'required' => true, 'label' => 'স্থায়ী ঠিকানা (বাংলা)'],
+                ['name' => 'permanent_address_en', 'required' => true, 'label' => 'Permanent Address (English)'],
+            ], JSON_THROW_ON_ERROR),
+            'price' => 0.00,
+            'status' => 'active',
+            'sort_order' => 101,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+    }
+
+    public function down(MigrationBuilder $b): void
+    {
+        // Soft delete only the row this migration owns.
+        $b->update('{{%service}}', ['deleted_at' => date('Y-m-d H:i:s')], ['slug' => 'birth-certificate-manual-clone']);
+    }
+}
