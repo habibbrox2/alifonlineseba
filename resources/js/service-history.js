@@ -13,9 +13,7 @@
  *    their own. `watchRequests()` polls one batched endpoint for every visible
  *    row and re-applies only the answers that actually differ.
  *
- * Both paths go through the same `apply()` and the same server-built payload,
- * so a status can never render one way after a click and another way after a
- * poll.
+ * Both paths go through the same `apply()` and the same server-built payload, so a status can never render one way after a click and another way after a poll.
  * ============================================================ */
 import { api, notificationTime } from './app.js';
 import { displayDate } from './date-field.js';
@@ -23,23 +21,12 @@ import { displayDate } from './date-field.js';
 /** How often the visible rows are re-read. */
 const WATCH_INTERVAL_MS = 12000;
 
-/**
- * Random padding on the interval, as a fraction of it.
- *
- * Every open history page would otherwise poll in lockstep, and the requests
- * would arrive at the web server as a spike once an interval boundary is hit
- * rather than spread out. ±20% is enough to break the synchronisation without
- * making "live" feel sluggish.
- */
+/** Random padding on the interval, as a fraction of it.
+ * Every open history page would otherwise poll in lockstep, and the requests would arrive at the web server as a spike once an interval boundary is hit. ±20% is enough to break the synchronisation without making "live" feel sluggish. */
 const WATCH_JITTER = 0.2;
 
-/**
- * Human-friendly text for a raw provider value.
- *
- * A date goes through `displayDate()` — the same conversion the field that
- * produced it used — so a result row can never show `1990-05-04` to the person
- * who typed `05-06-1990`. Everything else is printed as it arrived.
- */
+/** Human-friendly text for a raw provider value.
+ * A date goes through `displayDate()` — the same conversion the field that produced it used — so a result row can never show `1990-05-04` to the person who typed `05-06-1990`. Everything else is printed as it arrived. */
 function displayValue(value) {
   if (value === null || value === undefined) return '—';
   if (Array.isArray(value)) return value.join(', ');
@@ -47,14 +34,7 @@ function displayValue(value) {
   return displayDate(value);
 }
 
-/**
- * Every live row on the page, keyed by transaction id.
- *
- * The poller needs to push a server answer back onto a specific Alpine
- * component, and the server answers keyed by id. Registering here at
- * construction time is what lets one batched request update fifteen rows
- * instead of the client having to re-derive which element is which.
- */
+/** Every live row on the page, keyed by transaction id. */
 const liveRows = new Map();
 
 window.thServiceRequest = function thServiceRequest(raw) {
@@ -78,9 +58,7 @@ window.thServiceRequest = function thServiceRequest(raw) {
     initialUpdatedAt: row.updated_at || '',
     updatedAt: row.updated_at || '',
 
-    /**
-     * Set when the change came from the poller rather than from a click.
-     *
+    /** Set when the change came from the poller rather than from a click.
      * It exists purely to word the message: a user who cancelled their own
      * request should see the API's own confirmation, whereas an operator's
      * edit needs to be announced as *someone else did this while you waited*.
@@ -96,14 +74,11 @@ window.thServiceRequest = function thServiceRequest(raw) {
       return `/service-requests/${this.id}/file`;
     },
 
-    /**
-     * When this row last changed, as a sentence rather than a database stamp.
-     *
+    /** When this row last changed, as a sentence rather than a database stamp.
      * `updated_at` is a raw `2026-10-06 14:23:01` because the API is the
      * backend and the backend speaks ISO; printing it straight into the page
      * is how a machine timestamp ends up on a screen next to a Bengali one.
-     * `notificationTime()` renders the same wording the `bndate` filter does,
-     * so this line and the server-rendered column beside it agree.
+     * `notificationTime()` renders the same wording the `bndate` filter does, so this line and the server-rendered column beside it agree.
      */
     get updatedAtLabel() {
       return this.updatedAt ? notificationTime(this.updatedAt) : '';
@@ -191,31 +166,50 @@ window.thServiceRequest = function thServiceRequest(raw) {
       bumpChipCounts(previous, this.status);
     },
 
-    /**
-     * Apply a row that changed underneath us, and say so.
-     *
-     * @param {object} data      a row payload from the watch endpoint.
-     * @param {boolean} gotFile  true when a deliverable appeared in this update.
+    /** Edit the certificate for this order (birth certificate only).
+     * Submits updated registration data and re-triggers PDF generation.
      */
-    applyExternal(data, gotFile) {
-      const previous = this.status;
+    async editCertificate(data) {
+      if (!data || !this.id) return;
 
-      this.apply(data);
-      this.externalChange = true;
+      this.loading = 'editCertificate';
+      this.notice = null;
+      this.externalChange = false;
 
-      this.notice = {
-        kind: 'success',
-        text: gotFile
-          ? 'ফাইল প্রস্তুত — ডাউনলোড বাটনটি এখন চাপা যাবে।'
-          : `অবস্থা পরিবর্তন হয়েছে: ${this.label}`,
-      };
+      let response;
+      try {
+        response = await api(`/api/service-requests/${this.id}/edit-certificate`, {
+          method: 'POST',
+          body: JSON.stringify(data),
+        });
+      } catch (e) {
+        this.loading = null;
+        this.notice = { kind: 'danger', text: 'সার্ভারের সাথে সংযোগ ব্যর্থ। আবার চেষ্টা করুন।' };
+        return;
+      }
+      this.loading = null;
 
-      // A request that completed while the user was away should show its result
-      // rather than making them hunt for a button that just appeared.
+      if (response.status === 419 || response.status === 440) {
+        // CSRF token went stale — a reload picks up a fresh one.
+        window.location.reload();
+        return;
+      }
+
+      if (!response.success) {
+        this.notice = { kind: 'danger', text: response.message || 'অনুরোধটি সম্পन्न হয়নি।' };
+        return;
+      }
+
+      // Refresh this row from the server so the poller picks up the new PDF.
+      this.apply(response.data);
+      this.notice = { kind: 'success', text: response.message || 'হালনাগাদ হয়েছে।Certificate PDF re-generated।' };
+
+      // Show result panel if the new status is completed and there are entries.
       if (this.status === 'completed' && this.entries.length) {
         this.showResult = true;
       }
 
+      // Keep the filter chips honest without a full page load.
       bumpChipCounts(previous, this.status);
     },
   };
@@ -235,13 +229,10 @@ function flattenResult(result) {
     .map((key) => ({ key, label: key, value: displayValue(result[key]) }));
 }
 
-/**
- * Move a settled request between the status chips.
- *
+/** Move a settled request between the status chips.
  * The row is only ever *changing* status, never added or removed, so the
  * "all" chip is the total and must stay put: the old status loses one and the
- * new status gains one.
- */
+ * new status gains one. */
 function bumpChipCounts(previous, next) {
   if (!previous || !next || previous === next) return;
 
@@ -254,8 +245,7 @@ function bumpChipCounts(previous, next) {
     if (delta === 0) return;
 
     out.textContent = String(Math.max(0, Number(out.textContent || 0) + delta));
-  });
-}
+  })
 
 /* ============================================================
  * The poller

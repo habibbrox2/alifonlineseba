@@ -1,6 +1,6 @@
 {% extends 'layouts/dashboard.twig' %}
 
-{% block title %}সার্ভিস হিস্ট্রি — All Seba{% endblock %}
+{% block title %}সার্ভিস histories — All Seba{% endblock %}
 
 {% block dashboard_content %}
 <div class="mb-6 flex flex-wrap items-start justify-between gap-3">
@@ -15,13 +15,11 @@
 <div class="mb-4 -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
     <a href="/service-history"
        class="chip shrink-0 {{ category == '' ? 'chip-active' }}">
-        📦 সকল অর্ডার ({{ counts.all }})
-    </a>
+        📦 সকল অর্ডার ({{ counts.all }})</a>
     {% for cat in categories %}
         <a href="/service-history?type={{ cat.slug }}"
            class="chip chip-accent shrink-0 {{ accent(cat) }} {{ category == cat.slug ? 'chip-active' }}">
-            {{ cat.name }} ({{ categoryCounts[cat.slug] ?? 0 }})
-        </a>
+            {{ cat.name }} ({{ categoryCounts[cat.slug] ?? 0 }})</a>
     {% endfor %}
 </div>
 
@@ -95,7 +93,7 @@
                                 <p x-show="hasDeliverable" x-cloak class="mt-1 max-w-[10rem] truncate text-[11px] text-neutral-400"
                                    x-text="deliverableName"></p>
                             </td>
-                            <td class="whitespace-nowrap text-neutral-500">{{ request.created_at|bndate }}</td>
+                            <td class="whitespace-notrap text-neutral-500">{{ request.created_at|bndate }}</td>
                             <td>
                                 <div class="flex flex-col items-end gap-1.5">
                                     {# Actions come from the server, so they always match the current status. #}
@@ -174,7 +172,6 @@
         </div>
     {% endif %}
 </div>
-
 {% include 'components/pagination.twig' with {
     page: page, perPage: perPage, total: total,
     baseUrl: '/service-history?' ~ (status ? 'status=' ~ status ~ '&' : '') ~ 'page=',
@@ -183,4 +180,124 @@
 
 {% block page_scripts %}
 <script type="module" src="/assets/js/service-history.js"></script>
-{% endblock %}
+<!-- Edit certificate form for birth certificate orders -->
+<script type="module">
+document.addEventListener('DOMContentLoaded', () => {
+    // Find all birth certificate order rows and add edit capability
+    document.querySelectorAll('.service-row.birth-cert').forEach(row => {
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn btn-ghost btn-sm text-primary mr-2';
+        editBtn.innerHTML = '<svg class="h-3.5 w-3.5" aria-hidden="true"><use href="/assets/icons/lucide-sprite.svg#pencil"></use></svg> Edit';
+        editBtn.title = 'Birth Certificate তথ্য এডিট করুন';
+        editBtn.addEventListener('click', () => openEditCertificateForm(row));
+        row.querySelector('.actions').prepend(editBtn);
+    });
+});
+
+function openEditCertificateForm(rowElement) {
+    const requestData = rowElement.dataset.request;
+    if (!requestData) return;
+    
+    const row = JSON.parse(requestData);
+    const serviceName = row.service_name || 'Birth Certificate';
+    const reference = row.reference || '';
+    
+    // Build form with current values from metadata/input
+    const fields = [
+        { name: 'registration_number', label: 'জন্ম নিবন্ধন নম্বর (UBRN)', type: 'text', value: row.metadata?.input?.registration_number || row.reference || '', required: true },
+        { name: 'birth_date', label: 'জন্ম তারিখ', type: 'date', value: row.metadata?.input?.birth_date || '', required: true },
+        { name: 'name_bn', label: 'নাম (বাংলা)', type: 'text', value: row.metadata?.input?.name_bn || '', required: false },
+        { name: 'name_en', label: 'Name (English)', type: 'text', value: row.metadata?.input?.name_en || '', required: false }
+    ];
+    
+    // Show modal/form
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 bg-black/50 backdrop-blur z-50 flex items-center justify-center p-4';
+    modal.innerHTML = `
+        <div class="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+            <h2 class="text-xl font-bold mb-6">জন্ম নিবন্ধন সনদ তথ্য এডিট করুন</h2>
+            <form id="editCertificateForm" class="space-y-4">
+                {% for field in fields %}
+                <div>
+                    <label class="block text-sm font-medium text-neutral-700 mb-1 {{ field.required ? 'required' : '' }}">{{ field.label }}</label>
+                    <input 
+                        type="{{ field.type }}"
+                        name="{{ field.name }}"
+                        value="{{ field.value }}"
+                        class="w-full px-3 py-2 border border-neutral-300 rounded focus:ring-2 focus:ring-primary-500 focus:outline-none"
+                        {% if field.required %}required{% endif %}
+                    >
+                </div>
+                {% endfor %}
+                <div class="flex gap-3">
+                    <button type="button" class="btn btn-sm btn-outline" onclick="closeEditCertificateForm()">রद করুন</button>
+                    <button type="submit" form="editCertificateForm" class="btn btn-primary">সহজ করুন এবং ডাউনলোড করুন</button>
+                </div>
+            </form>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    
+    // Handle form submission
+    const form = document.getElementById('editCertificateForm');
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+        
+        // Show loading state
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const originalText = submitBtn.textContent;
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'প্রসেসিং...';
+        
+        try {
+            const response = await fetch(`/api/service-requests/${reference}/edit`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                },
+                body: JSON.stringify(data)
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                closeEditCertificateForm();
+                // Show success notice
+                showNotice('সেটি_save_Successfully', 'success');
+                // Reload the row after a moment
+                setTimeout(() => location.reload(), 1500);
+            } else {
+                showNotice(result.message || 'ত্রটি__happend', 'danger');
+            }
+        } catch (err) {
+            showNotice('সার্ভার_স mismatch', 'danger');
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalText;
+        }
+    });
+    
+    // Close modal on outside click
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeEditCertificateForm();
+    });
+}
+
+function closeEditCertificateForm() {
+    const modal = document.querySelector('.fixed.inset-0');
+    if (modal) document.body.removeChild(modal);
+}
+
+function showNotice(message, kind) {
+    // Simple notice implementation - could use Alpine toast
+    const notice = document.createElement('div');
+    notice.className = `fixed top-4 left-1/2 transform -translate-x-1/2 px-4 py-2 rounded ${kind === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`;
+    notice.textContent = message;
+    document.body.appendChild(notice);
+    setTimeout(() => document.body.removeChild(notice), 3000);
+}
+</script>

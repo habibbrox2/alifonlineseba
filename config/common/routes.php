@@ -203,6 +203,7 @@ return [
         Route::get('/service-requests/{id}')->action(ServiceRequestDetailApiAction::class)->name('api-service-request-detail'),
         // The history page polls this for the rows it is currently showing.
         Route::post('/service-requests/watch')->action(ServiceRequestsWatchApiAction::class)->name('api-service-requests-watch'),
+        Route::post('/service-requests/{id}/edit-certificate')->action(ServiceRequestApiAction::class)->name('api-service-request-edit-certificate'),
         Route::post('/service-requests/{id}/{action}')->action(ServiceRequestApiAction::class)->name('api-service-request'),
         Route::post('/devices')->action(DeviceApiAction::class)->name('api-devices'),
         Route::get('/devices')->action(DeviceApiAction::class)->name('api-devices-list'),
