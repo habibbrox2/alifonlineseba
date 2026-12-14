@@ -13,6 +13,7 @@ use App\Service\ServiceDate;
 use Nyholm\Psr7\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Yiisoft\Router\CurrentRoute;
 use Yiisoft\Session\SessionInterface;
 use Yiisoft\Yii\View\Renderer\WebViewRenderer;
 
@@ -27,9 +28,9 @@ final readonly class ServiceBdrisLookupAction
     ) {
     }
 
-    public function __invoke(ServerRequestInterface $request): ResponseInterface
+    public function __invoke(ServerRequestInterface $request, CurrentRoute $route): ResponseInterface
     {
-        $slug = (string) $request->getAttribute('slug', '');
+        $slug = (string) $route->getArgument('slug', '');
         $service = $this->services->findServiceBySlug($slug);
         if ($service === null || (string) ($service['status'] ?? '') !== 'active') {
             return new Response(302, ['Location' => '/services']);
