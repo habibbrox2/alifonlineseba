@@ -9,6 +9,8 @@ use App\Auth\AuthMiddleware;
 use App\Auth\OptionalAuthMiddleware;
 use App\Auth\SuperAdminMiddleware;
 use App\Web\Account\AvatarAction;
+use App\Web\Account\BirthCertificateAction;
+use App\Web\Account\BirthCertificatesAction;
 use App\Web\Account\DeliverableAction;
 use App\Web\Account\NotificationsAction;
 use App\Web\Account\ProfileAction;
@@ -60,14 +62,12 @@ use App\Web\Api\Admin\AdminRoleHierarchyApiAction;
 use App\Web\Api\Admin\AdminPermissionsMatrixApiAction;
 use App\Web\Api\Admin\AdminLogsApiAction;
 use App\Web\Api\Admin\AdminNotificationsApiAction;
-use App\Web\Api\Admin\AdminOrderApiAction;
 use App\Web\Api\Admin\AdminOrdersApiAction;
 use App\Web\Api\Admin\AdminRechargeReceiptApiAction;
 use App\Web\Api\Admin\AdminRechargesApiAction;
 use App\Web\Api\Admin\AdminSettingsApiAction;
 use App\Web\Api\Admin\AdminStaffApiAction;
 use App\Web\Api\Admin\AdminTopupsApiAction;
-use App\Web\Api\Admin\AdminUserEditApiAction;
 use App\Web\Api\Admin\AdminUsersApiAction;
 use App\Web\Api\Admin\AdminWithdrawsApiAction;
 use App\Web\Api\TransactionsApiAction;
@@ -80,7 +80,6 @@ use App\Web\Auth\ResetPasswordAction;
 use App\Web\Dashboard\DashboardAction;
 use App\Web\Services\CategoryAction;
 use App\Web\Services\ServiceDetailAction;
-use App\Web\Services\ServiceBdrisLookupAction;
 use App\Web\Site\ApkDownloadAction;
 use App\Web\Site\AppPageAction;
 use App\Web\Site\AssetLinksAction;
@@ -150,12 +149,15 @@ return [
         Route::get('/services')->action(CategoryAction::class)->name('services'),
         Route::get('/services/category/{slug}')->action(CategoryAction::class)->name('service-category'),
         Route::methods(['GET', 'POST'], '/services/view/{slug}')->action(ServiceDetailAction::class)->name('service-detail'),
-        Route::methods(['GET', 'POST'], '/services/bdris/{slug}')->action(ServiceBdrisLookupAction::class)->name('service-bdris'),
         Route::methods(['GET', 'POST'], '/recharge')->action(RechargeAction::class)->name('recharge'),
         Route::get('/recharge/receipt/{id}')->action(ReceiptAction::class)->name('recharge-receipt'),
         Route::post('/recharge/cancel')->action(RechargeCancelAction::class)->name('recharge-cancel'),
         Route::get('/transactions')->action(TransactionsAction::class)->name('transactions'),
         Route::get('/service-history')->action(ServiceHistoryAction::class)->name('service-history'),
+        // The BDRIS certificate flow: lookup with the portal's captcha, then
+        // the prefilled certificate form, then the saved record and PDF.
+        Route::methods(['GET', 'POST'], '/birth-certificate')->action(BirthCertificateAction::class)->name('birth-certificate'),
+        Route::get('/birth-certificates')->action(BirthCertificatesAction::class)->name('birth-certificates'),
         // Streams the deliverable an admin attached. Deliberately a plain GET
         // link rather than an API call: a <a download> is the only way to hand
         // bytes to the browser without a fetch-then-blob dance, and the action
@@ -205,7 +207,6 @@ return [
         Route::get('/service-requests/{id}')->action(ServiceRequestDetailApiAction::class)->name('api-service-request-detail'),
         // The history page polls this for the rows it is currently showing.
         Route::post('/service-requests/watch')->action(ServiceRequestsWatchApiAction::class)->name('api-service-requests-watch'),
-        Route::post('/service-requests/{id}/edit-certificate')->action(ServiceRequestApiAction::class)->name('api-service-request-edit-certificate'),
         Route::post('/service-requests/{id}/{action}')->action(ServiceRequestApiAction::class)->name('api-service-request'),
         Route::post('/devices')->action(DeviceApiAction::class)->name('api-devices'),
         Route::get('/devices')->action(DeviceApiAction::class)->name('api-devices-list'),
@@ -213,7 +214,7 @@ return [
         Route::get('/notifications')->action(NotificationsApiAction::class)->name('api-notifications'),
         Route::patch('/notifications/{id}/read')->action(NotificationsApiAction::class)->name('api-notification-read'),
         Route::post('/notifications/read-all')->action(NotificationsApiAction::class)->name('api-notifications-read-all'),
-        Route::get('/profile')->action(ProfileApiAction::class)->name('api-profile'),
+        Route::methods(['GET', 'POST'], '/profile')->action(ProfileApiAction::class)->name('api-profile'),
     ),
 
     // Admin JSON API (auth required — bearer token OR session)
@@ -221,15 +222,15 @@ return [
         Route::get('/dashboard')->action(AdminDashboardApiAction::class)->name('api-admin-dashboard'),
         Route::methods(['GET', 'POST'], '/categories')->action(AdminCategoriesApiAction::class)->name('api-admin-categories'),
         Route::methods(['GET', 'POST'], '/services')->action(AdminServicesApiAction::class)->name('api-admin-services'),
-        Route::methods(['GET', 'POST'], '/ledger')->action(AdminLedgerApiAction::class)->name('api-admin-ledger'),
-        Route::methods(['GET', 'POST'], '/referrals')->action(AdminReferralsApiAction::class)->name('api-admin-referrals'),
+        Route::get('/ledger')->action(AdminLedgerApiAction::class)->name('api-admin-ledger'),
+        Route::get('/referrals')->action(AdminReferralsApiAction::class)->name('api-admin-referrals'),
         Route::methods(['GET', 'POST'], '/role-hierarchy')->action(AdminRoleHierarchyApiAction::class)->name('api-admin-role-hierarchy'),
         Route::get('/permissions-matrix')->action(AdminPermissionsMatrixApiAction::class)->name('api-admin-permissions-matrix'),
         Route::methods(['GET', 'POST'], '/users')->action(AdminUsersApiAction::class)->name('api-admin-users'),
-        Route::methods(['GET', 'POST'], '/users/{id}')->action(AdminUserEditApiAction::class)->name('api-admin-user-edit'),
         Route::methods(['GET', 'POST'], '/orders')->action(AdminOrdersApiAction::class)->name('api-admin-orders'),
-        Route::methods(['GET', 'POST'], '/orders/{id}')->action(AdminOrderApiAction::class)->name('api-admin-order'),
+        Route::methods(['GET', 'POST'], '/orders/{id}')->action(AdminOrdersApiAction::class)->name('api-admin-order'),
         Route::post('/orders/bulk')->action(AdminOrdersApiAction::class)->name('api-admin-orders-bulk'),
+        Route::methods(['GET', 'POST'], '/profile')->action(ProfileApiAction::class)->name('api-admin-profile'),
         Route::get('/topups')->action(AdminTopupsApiAction::class)->name('api-admin-topups'),
         Route::methods(['GET', 'POST'], '/recharges/{id}')->action(AdminRechargesApiAction::class)->name('api-admin-recharges'),
         // Static `receipt` suffix after {id} — a distinct FastRoute pattern,

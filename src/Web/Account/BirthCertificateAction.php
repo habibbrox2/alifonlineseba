@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Account;
+
+use App\Auth\Identity;
+use App\Repository\ServiceRepository;
+use App\Service\BdrisClient;
+use App\Service\BirthCertificateData;
+use App\Service\BirthCertificateService;
+use App\Service\ServiceDate;
+use Nyholm\Psr7\Response;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Yiisoft\Session\SessionInterface;
+use Yiisoft\Yii\View\Renderer\WebViewRenderer;
+
+/**
+ * GET|POST /birth-certificate — the customer's BDRIS certificate flow.
+ *
+ * Two steps, because the portal's captcha can only be answered by the person
+ * looking at it:
+ *
+ *  1. the captcha (and the UBRN + date of birth) are posted, BDRIS is asked,
+ *     and the parsed record is kept in the session;
+ *  2. the certificate form is shown prefilled from that record, the customer
+ *     types the address (the one thing BDRIS does not return), and submitting
+ *     it charges the service price and issues the PDF.
+ *
+ * The record never goes into the database at step 1: an abandoned lookup is
+ * not a document, and a half-finished session should leave nothing behind.
+ */
+final readonly class BirthCertificateAction
+{
+    /** The session key holding the parsed BDRIS record between the steps. */
+    private const SESSION_KEY = 'birth_certificate_lookup';
+
+    /** How long a lookup stays usable before the captcha's session is stale. */
+    private const LOOKUP_TTL = 1800;
+
+    /** The catalog entry that prices this flow. */
+    private const SERVICE_SLUG = 'birth-certificate-clone';
+
+    public function __construct(
+        private WebViewRenderer $view,
+        private BdrisClient $bdris,
+        private SessionInterface $session,
+        private ServiceRepository $services,
+        private BirthCertificateService $certificates,
+    ) {}
+
+    public function __invoke(ServerRequestInterface $request): ResponseInterface
+    {
+        /** @var Identity $identity */
+        $identity = $request->getAttribute('identity');
+
+        if ($request->getMethod() === 'POST') {
+            $input = (array) $request->getParsedBody();
+
+            return match ((string) ($input['do'] ?? '')) {
+                'lookup' => $this->lookup($input),
+                'submit' => $this->submit($input, $identity, $request),
+                default => new Response(302, ['Location' => '/birth-certificate']),
+            };
+        }
+
+        return $this->page();
+    }
+
+    private function lookup(array $input): ResponseInterface
+    {
+        $ubrn = preg_replace('/\D/', '', (string) ($input['ubrn'] ?? '')) ?? '';
+        $birthDate = ServiceDate::canonical($input['birthdate'] ?? '') ?? '';
+        $captcha = trim((string) ($input['captcha'] ?? ''));
+        $token = trim((string) ($input['server_token'] ?? ''));
+        $captchaDeText = trim((string) ($input['captcha_de_text'] ?? ''));
+
+        $errors = [];
+        if (strlen($ubrn) !== 17) {
+            $errors[] = '১৭ ডিজিটের জন্ম নিবন্ধন নম্বর (UBRN) দিন।';
+        }
+        if ($birthDate === '') {
+            $errors[] = 'সঠিক জন্মতারিখ দিন।';
+        }
+        if ($captcha === '') {
+            $errors[] = 'ক্যাপচা লিখুন।';
+        }
+        if ($token === '' || $captchaDeText === '') {
+            $errors[] = 'ক্যাপচা মেয়াদোত্তীর্ণ হয়েছে — আবার চেষ্টা করুন।';
+        }
+
+        if ($errors !== []) {
+            $this->session->set('flash_error', implode(' ', $errors));
+
+            return new Response(302, ['Location' => '/birth-certificate']);
+        }
+
+        try {
+            $record = $this->bdris->fetchBirth($this->sessionId(), $ubrn, $birthDate, $captcha, $token, $captchaDeText);
+        } catch (\Throwable $e) {
+            $this->session->set('flash_error', $e->getMessage());
+
+            return new Response(302, ['Location' => '/birth-certificate']);
+        }
+
+        $this->session->set(self::SESSION_KEY, ['record' => $record, 'at' => time()]);
+        $this->session->set('flash_success', 'BDRIS থেকে জন্ম তথ্য পাওয়া গেছে — ফর্মটি পূরণ করে সনদ তৈরি করুন।');
+
+        return new Response(302, ['Location' => '/birth-certificate']);
+    }
+
+    private function submit(array $input, Identity $identity, ServerRequestInterface $request): ResponseInterface
+    {
+        $lookup = $this->lookupRecord();
+        if ($lookup === null) {
+            $this->session->set('flash_error', 'সেশনের লুকআপের মেয়াদ শেষ — আবার জন্ম তথ্য আনুন।');
+
+            return new Response(302, ['Location' => '/birth-certificate']);
+        }
+
+        $values = self::postedValues($input);
+        $service = $this->services->findServiceBySlug(self::SERVICE_SLUG);
+        if ($service === null || (string) ($service['status'] ?? '') !== 'active') {
+            $this->session->set('flash_error', 'সার্ভিসটি এখন পাওয়া যাচ্ছে না।');
+
+            return new Response(302, ['Location' => '/birth-certificate']);
+        }
+
+        $result = $this->certificates->issue(
+            $service,
+            $identity,
+            $values,
+            $_SERVER['REMOTE_ADDR'] ?? '-',
+            substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 512),
+        );
+
+        if (!$result->success) {
+            // The captcha result is still in the session, so the form comes
+            // back with what the customer typed and the reasons beside it.
+            return $this->page(
+                $result->errors,
+                BirthCertificateData::withComposedAddress($values),
+                $result->errors !== [] ? 'নিচের ঘরগুলো ঠিক করুন।' : $result->message,
+            );
+        }
+
+        $this->session->remove(self::SESSION_KEY);
+        $this->session->set('flash_success', $result->message);
+
+        return new Response(302, ['Location' => '/birth-certificates']);
+    }
+
+    /**
+     * Step 1 or step 2, depending on whether a lookup is waiting.
+     *
+     * @param array<string, string> $errors field-keyed messages from a failed submit
+     * @param array<string, string>|null $posted the values to put back in the form
+     */
+    private function page(array $errors = [], ?array $posted = null, string $formError = ''): ResponseInterface
+    {
+        $lookup = $this->lookupRecord();
+        $service = $this->services->findServiceBySlug(self::SERVICE_SLUG);
+
+        $captcha = null;
+        $lookupError = '';
+        if ($lookup === null) {
+            try {
+                $captcha = $this->bdris->initBirthCaptcha($this->sessionId());
+            } catch (\Throwable $e) {
+                $lookupError = $e->getMessage();
+            }
+        }
+
+        $values = $lookup === null ? [] : BirthCertificateData::prefill($lookup, $posted ?? []);
+        $groups = [];
+        if ($lookup !== null) {
+            $byName = [];
+            foreach (BirthCertificateData::formFields() as $field) {
+                $byName[$field->name] = $field;
+            }
+            foreach (BirthCertificateData::FORM_GROUPS as $label => $names) {
+                foreach ($names as $name) {
+                    $field = $byName[$name] ?? null;
+                    if ($field === null) {
+                        continue;
+                    }
+                    $groups[$label][] = [
+                        'name' => $field->name,
+                        'label' => $field->label,
+                        'type' => $field->type,
+                        'required' => $field->required,
+                        'placeholder' => $field->placeholder,
+                        'value' => $values[$field->name] ?? '',
+                        'error' => $errors[$field->name] ?? '',
+                    ];
+                }
+            }
+        }
+
+        return $this->view->render('site/account/birth-certificate.twig', [
+            'captcha' => $captcha,
+            'lookupError' => $lookupError,
+            'lookup' => $lookup,
+            'groups' => $groups,
+            'formError' => $formError,
+            'errors' => $errors,
+            'service' => $service,
+        ]);
+    }
+
+    /** The session record, or null once it is older than the TTL. */
+    private function lookupRecord(): ?array
+    {
+        $stored = $this->session->get(self::SESSION_KEY);
+        if (!is_array($stored) || !is_array($stored['record'] ?? null)) {
+            return null;
+        }
+
+        if ((int) ($stored['at'] ?? 0) < time() - self::LOOKUP_TTL) {
+            $this->session->remove(self::SESSION_KEY);
+
+            return null;
+        }
+
+        return $stored['record'];
+    }
+
+    /**
+     * The certificate fields as posted, bounded.
+     *
+     * @return array<string, string>
+     */
+    private static function postedValues(array $input): array
+    {
+        $values = [];
+        foreach (BirthCertificateData::formFields() as $field) {
+            $raw = $input[$field->name] ?? '';
+            if (!is_scalar($raw)) {
+                continue;
+            }
+            $values[$field->name] = mb_substr(trim((string) $raw), 0, $field->type === 'textarea' ? 1000 : 200);
+        }
+
+        return $values;
+    }
+
+    private function sessionId(): string
+    {
+        return $this->session->getId() ?? 'anonymous';
+    }
+}

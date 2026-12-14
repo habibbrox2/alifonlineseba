@@ -824,6 +824,13 @@ final class AdminServiceRequestTest extends \Codeception\Test\Unit
         $response = $this->serve($user, $id);
         assertSame('application/pdf', $response->getHeaderLine('Content-Type'));
         assertStringStartsWith('attachment', $response->getHeaderLine('Content-Disposition'));
+
+        // The preview button asks for the same bytes inline; the query is the
+        // only difference, so the download path cannot change by accident.
+        assertStringStartsWith(
+            'inline',
+            $this->serve($user, $id, '?inline=1')->getHeaderLine('Content-Disposition'),
+        );
     }
 
     public function testARequestWithNoFileIsATwoFiftyFourNotACrash(): void
@@ -882,12 +889,12 @@ final class AdminServiceRequestTest extends \Codeception\Test\Unit
     }
 
     /** Drive DeliverableAction directly — it only needs the identity attribute. */
-    private function serve(Identity $identity, int $transactionId): \Psr\Http\Message\ResponseInterface
+    private function serve(Identity $identity, int $transactionId, string $query = ''): \Psr\Http\Message\ResponseInterface
     {
         $psr17 = new Psr17Factory();
         $action = new DeliverableAction($this->orders, $this->storage, $psr17, $psr17);
 
-        $request = (new ServerRequest('GET', '/service-requests/' . $transactionId . '/file'))
+        $request = (new ServerRequest('GET', '/service-requests/' . $transactionId . '/file' . $query))
             ->withAttribute('identity', $identity);
 
         $route = new CurrentRoute();

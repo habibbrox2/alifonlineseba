@@ -67,7 +67,13 @@ final readonly class DeliverableAction
 
         // Images are safe to render in place; everything else is forced to
         // download, so a `text/plain` result can never be sniffed into markup.
-        $disposition = $this->deliverables->isViewable($mime) ? 'inline' : 'attachment';
+        // A PDF may be shown in place only when the caller asks for it
+        // (`?inline=1`): the same endpoint backs the download button, and a
+        // file that opens in the tab is not what a download link promised.
+        $wantsInline = (string) ($request->getQueryParams()['inline'] ?? '') === '1';
+        $disposition = $this->deliverables->isViewable($mime) || ($wantsInline && $mime === 'application/pdf')
+            ? 'inline'
+            : 'attachment';
 
         // A missing/unreadable file throws; turn that into the same 404 rather
         // than a 500, so a pruned file never looks like a server fault.

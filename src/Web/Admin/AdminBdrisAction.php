@@ -82,7 +82,7 @@ final readonly class AdminBdrisAction
         }
 
         if ($do === 'certificate') {
-            return $this->certificate();
+            return $this->certificate((string) ($input['inline'] ?? '') === '1');
         }
 
         if ($do === 'clear') {
@@ -212,8 +212,11 @@ final readonly class AdminBdrisAction
 
     /**
      * Stream the certificate for the record already in the session.
+     *
+     * $inline is the difference between the "preview" and "download" buttons:
+     * both return the same bytes, only the disposition differs.
      */
-    private function certificate(): ResponseInterface
+    private function certificate(bool $inline = false): ResponseInterface
     {
         $record = $this->session->get('bdris_result');
         if (!is_array($record)) {
@@ -236,7 +239,7 @@ final readonly class AdminBdrisAction
             200,
             [
                 'Content-Type' => 'application/pdf',
-                'Content-Disposition' => 'attachment; filename="birth-certificate-' . $number . '.pdf"',
+                'Content-Disposition' => ($inline ? 'inline' : 'attachment') . '; filename="birth-certificate-' . $number . '.pdf"',
                 'Content-Length' => (string) strlen($pdf),
             ],
             $pdf,
