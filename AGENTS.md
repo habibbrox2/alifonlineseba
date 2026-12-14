@@ -141,6 +141,15 @@
 - Make the smallest coherent change that solves the request. Avoid file-wide rewrites and unrelated formatting or dependency changes.
 - Add/update focused tests for behavior changes. Report the checks actually run and their real outcomes; never claim unrun checks passed.
 
+## 10.1 Source fidelity and annotation policy
+
+- When porting, adapting or integrating code from another repository (including PHP, Twig, JavaScript, CSS, configuration, assets and documentation), preserve the source file's intended behavior and content unless a change is required for compatibility, security, this project's architecture, or the user's explicit requirements.
+- Do not insert unsolicited demo, mock, fake-data, sample, placeholder, prototype, preview, testing-only, AI-generated, migration-note or similar labels, banners, comments, badges, notices or explanatory text into source files or user-facing UI.
+- In particular, do not modify an imported or existing Twig template merely to add a "demo" note, disclaimer, watermark, badge or annotation. The same restriction applies to PHP docblocks/comments, JavaScript/CSS comments, configuration values, HTML attributes, and copied assets.
+- Do not add annotations just because an external provider, API, credential, environment or production integration is not yet available. Keep implementation status and limitations in the task report or a separate technical document only when useful; do not inject them into application source or customer-facing screens.
+- Add a mock/demo/sample label only when it is an actual product requirement, an established existing behavior that must remain accurate, a legally/security-required disclosure, or the user explicitly requests it. Keep any required disclosure narrowly scoped to the relevant feature.
+- Never disguise mock or simulated behavior as a real production integration. Preserve accurate implementation semantics, but communicate limitations outside source/UI annotations unless one of the exceptions above applies.
+- Before finishing a source-porting task, inspect the diff specifically for newly introduced labels, comments, banners, watermarks, badges or notices that were not required. Remove unsolicited annotations while preserving legitimate code, tests, fixtures, source copyright/license notices and required attribution.
 ## 11. Build, test and verification
 
 Run only checks relevant to the changed area, using the project's installed tools and current environment:
@@ -186,6 +195,13 @@ When reporting work, summarize:
 2. Files changed.
 3. Tests/checks run and actual results.
 4. Any checks not run, known risks, required environment setup or follow-up work.
+
+
+## Subagent delegation
+- Always utilize specialized subagents whenever necessary (such as for broad codebase research, deep investigation, or parallelizable subtasks) to ensure clean context and focused execution.
+
+## Git commit messages
+- Do **not** add "Generated with Codebuff", "Co-Authored-By: Codebuff", or similar AI attribution/footer lines to commit messages. Keep commit messages clean and descriptive.
 
 Do not claim that code is deployed, a notification was delivered, a migration succeeded, a test passed or an Android package was signed unless that result was directly verified.
 

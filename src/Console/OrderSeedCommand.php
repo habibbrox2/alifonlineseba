@@ -46,7 +46,7 @@ use Yiisoft\Db\Connection\ConnectionInterface;
  *   php yii app:seed-orders                    # 12 orders across 14 days
  *   php yii app:seed-orders --count=30
  *   php yii app:seed-orders --count=6 --days=3
- *   php yii app:seed-orders --user=demo  # one account only
+ *   php yii app:seed-orders --user=USERNAME  # one account only
  *   php yii app:seed-orders --dry-run
  *
  * Re-running is safe and additive: it never edits or removes an existing order,

@@ -12,7 +12,7 @@
 # Options:
 #   --force       overwrite an existing .env with the template
 #   --skip-db     do not touch MySQL (use when the host/cPanel made the DB)
-#   --skip-seed   migrate only, do not seed the demo catalogue/admin
+#   --skip-seed   migrate only; skip catalogue and admin seed data
 #   --help
 #
 # Environment:

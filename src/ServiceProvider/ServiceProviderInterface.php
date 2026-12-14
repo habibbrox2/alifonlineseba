@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\ServiceProvider;
 
 /**
- * Contract for executing a service. Implementations return demo data only.
+ * Contract for executing a service. Implementations return a ServiceResult for validated input.
  */
 interface ServiceProviderInterface
 {
@@ -34,7 +34,7 @@ interface ServiceProviderInterface
     public function requirements(): array;
 
     /**
-     * Execute the service with validated input. MUST return demo data only.
+     * Execute the service with validated input and return its result.
      */
     public function execute(array $input): ServiceResult;
 
