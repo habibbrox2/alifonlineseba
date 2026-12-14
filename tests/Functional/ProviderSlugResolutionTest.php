@@ -68,7 +68,7 @@ final class ProviderSlugResolutionTest extends \Codeception\Test\Unit
             ['nid-copy', 'mock-nid'],
             ['voter-search-by-name', 'mock-voter'],
             ['tin-certificate-full', 'mock-tin'],
-            ['birth-certificate-clone', 'mock-nid'],
+            ['birth-certificate', 'mock-nid'],
             ['teletalk-payment', 'mock-teletalk-payment'],
             ['mrp-epassport-sb-copy', 'mock-nid'],
         ];

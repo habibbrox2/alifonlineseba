@@ -80,6 +80,7 @@ use App\Web\Auth\ResetPasswordAction;
 use App\Web\Dashboard\DashboardAction;
 use App\Web\Services\CategoryAction;
 use App\Web\Services\ServiceDetailAction;
+use App\Web\Services\ServiceBdrisLookupAction;
 use App\Web\Site\ApkDownloadAction;
 use App\Web\Site\AppPageAction;
 use App\Web\Site\AssetLinksAction;
@@ -149,6 +150,7 @@ return [
         Route::get('/services')->action(CategoryAction::class)->name('services'),
         Route::get('/services/category/{slug}')->action(CategoryAction::class)->name('service-category'),
         Route::methods(['GET', 'POST'], '/services/view/{slug}')->action(ServiceDetailAction::class)->name('service-detail'),
+        Route::methods(['GET', 'POST'], '/services/bdris/{slug}')->action(ServiceBdrisLookupAction::class)->name('service-bdris'),
         Route::methods(['GET', 'POST'], '/recharge')->action(RechargeAction::class)->name('recharge'),
         Route::get('/recharge/receipt/{id}')->action(ReceiptAction::class)->name('recharge-receipt'),
         Route::post('/recharge/cancel')->action(RechargeCancelAction::class)->name('recharge-cancel'),

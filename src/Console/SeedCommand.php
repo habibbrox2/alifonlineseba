@@ -277,9 +277,12 @@ final class SeedCommand extends Command
                 'service_type' => 'manual',
                 'form_fields' => [
                     ['name' => 'registration_number', 'required' => true, 'label' => 'জন্ম নিবন্ধন নম্বর'],
+                    ['name' => 'date_of_registration', 'required' => true, 'label' => 'নিবন্ধনের তারিখ'],
+                    ['name' => 'date_of_issuance', 'required' => true, 'label' => 'ইস্যুর তারিখ'],
                     ['name' => 'birth_date', 'required' => true, 'label' => 'জন্ম তারিখ'],
                     ['name' => 'name_bn', 'required' => true, 'label' => 'নাম (বাংলা)'],
                     ['name' => 'name_en', 'required' => true, 'label' => 'Name (English)'],
+                    ['name' => 'sex', 'required' => true, 'label' => 'লিঙ্গ'],
                     ['name' => 'father_name_bn', 'required' => true, 'label' => 'পিতার নাম (বাংলা)'],
                     ['name' => 'father_name_en', 'required' => true, 'label' => 'Father (English)'],
                     ['name' => 'mother_name_bn', 'required' => true, 'label' => 'মাতার নাম (বাংলা)'],
@@ -292,39 +295,6 @@ final class SeedCommand extends Command
                 'price' => 0.00,
                 'status' => 'active',
                 'sort_order' => 100,
-            ]);
-            $created++;
-        }
-
-        // ---- Manual birth certificate clone service ------------------------
-        // Separate slug from seeded mock 'birth-certificate-clone' (NID-based).
-        $manualCloneSlug = 'birth-certificate-manual-clone';
-        if (!isset($existingServiceSlugs[$manualCloneSlug]) && isset($catIds['birth-registration'])) {
-            $this->services->createService([
-                'category_id' => $catIds['birth-registration'],
-                'name' => 'জন্ম নিবন্ধন সনদ ক্লোন (ম্যানুয়াল)',
-                'slug' => $manualCloneSlug,
-                'description' => 'জন্ম নিবন্ধন সনদের ক্লোন/ডুপ্লিকেট তৈরি করুন। সব তথ্য ম্যানুয়ালি দিয়ে PDF ডাউনলোড করুন।',
-                'icon' => 'refresh-cw',
-                'badge' => null,
-                'service_type' => 'manual',
-                'form_fields' => [
-                    ['name' => 'registration_number', 'required' => true, 'label' => 'জন্ম নিবন্ধন নম্বর'],
-                    ['name' => 'birth_date', 'required' => true, 'label' => 'জন্ম তারিখ'],
-                    ['name' => 'name_bn', 'required' => true, 'label' => 'নাম (বাংলা)'],
-                    ['name' => 'name_en', 'required' => true, 'label' => 'Name (English)'],
-                    ['name' => 'father_name_bn', 'required' => true, 'label' => 'পিতার নাম (বাংলা)'],
-                    ['name' => 'father_name_en', 'required' => true, 'label' => 'Father (English)'],
-                    ['name' => 'mother_name_bn', 'required' => true, 'label' => 'মাতার নাম (বাংলা)'],
-                    ['name' => 'mother_name_en', 'required' => true, 'label' => 'Mother (English)'],
-                    ['name' => 'district_bn', 'required' => true, 'label' => 'জেলা (বাংলা)'],
-                    ['name' => 'district_en', 'required' => true, 'label' => 'District (English)'],
-                    ['name' => 'permanent_address_bn', 'required' => true, 'label' => 'স্থায়ী ঠিকানা (বাংলা)'],
-                    ['name' => 'permanent_address_en', 'required' => true, 'label' => 'Permanent Address (English)'],
-                ],
-                'price' => 0.00,
-                'status' => 'active',
-                'sort_order' => 101,
             ]);
             $created++;
         }

@@ -52,14 +52,14 @@ final class MockBirthCertificateService implements ServiceProviderInterface
             new ServiceField('permanent_address_en', 'স্থায়ী ঠিকানা (ইংরেজি)', 'textarea', true, '', 'Village/Area, Post Office, Upazila and District'),
             new ServiceField(
                 'registration_number',
-                'নিবন্ধন নম্বর (ঐচ্ছিক)',
+                'নিবন্ধন নম্বর',
                 'text',
-                false,
-                '১৭ ডিজিট',
-                'খালি রাখলে সনদের তথ্য থেকে একটি ১৭ ডিজিট নম্বর তৈরি হবে।',
+                true,
+                '১৭- ডিজিট',
+                'জন্ম নিবন্ধন নম্বর দিন',
             ),
-            new ServiceField('date_of_registration', 'নিবন্ধনের তারিখ (ঐচ্ছিক)', 'date', false),
-            new ServiceField('date_of_issuance', 'ইস্যুর তারিখ (ঐচ্ছিক)', 'date', false),
+            new ServiceField('date_of_registration', 'নিবন্ধনের তারিখ', 'date', true),
+            new ServiceField('date_of_issuance', 'ইস্যুর তারিখ', 'date', true),
         ];
     }
 

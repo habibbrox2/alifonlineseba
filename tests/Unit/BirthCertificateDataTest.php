@@ -19,8 +19,12 @@ use function PHPUnit\Framework\assertTrue;
 final class BirthCertificateDataTest extends \Codeception\Test\Unit
 {
     /** @var array<string, string> */
+        /** @var array<string, string> */
     private const COMPLETE = [
-        'name_bn' => 'মোছাঃ সুমাইয়া আক্তার',
+        'registration_number' => '20012611471127204',
+        'date_of_registration' => '2001-10-24',
+        'date_of_issuance' => '2001-11-01',
+        'name_bn' => 'সুমাইয়া আক্তার আঁখি',
         'name_en' => 'Sumaiya Akter',
         'sex' => 'নারী',
         'birth_date' => '2001-10-23',
