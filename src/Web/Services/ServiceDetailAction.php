@@ -40,6 +40,9 @@ final readonly class ServiceDetailAction
         if ($service === null || $service['status'] !== 'active') {
             return new \Nyholm\Psr7\Response(302, ['Location' => '/services']);
         }
+        if ($slug === 'birth-certificate') {
+            return new \Nyholm\Psr7\Response(302, ['Location' => '/services/bdris/' . rawurlencode($slug)]);
+        }
 
         $category = $this->services->findCategoryById((int) $service['category_id']);
         $fields = $this->manager->fieldsFor($service);

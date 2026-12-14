@@ -56,8 +56,8 @@ final class MockBirthCertificateServiceTest extends \Codeception\Test\Unit
             $byName[$field->name] = $field;
         }
         assertTrue($byName['birth_date']->type === 'date');
-        assertFalse($byName['registration_number']->required);
-        assertFalse($byName['date_of_issuance']->required);
+        assertTrue($byName['registration_number']->required);
+        assertTrue($byName['date_of_issuance']->required);
     }
 
     public function testAValidSubmissionReturnsThePrintableValues(): void
@@ -93,6 +93,9 @@ final class MockBirthCertificateServiceTest extends \Codeception\Test\Unit
     private function answers(): array
     {
         return [
+            'registration_number' => '20012611471127204',
+            'date_of_registration' => '2001-10-24',
+            'date_of_issuance' => '2001-11-01',
             'name_bn' => 'মোছাঃ সুমাইয়া আক্তার',
             'name_en' => 'Sumaiya Akter',
             'sex' => 'নারী',

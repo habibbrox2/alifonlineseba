@@ -1,0 +1,123 @@
+{{% extends 'layouts/dashboard.twig' %}}
+
+{% block title %}{{ service.name }} — Alif Tools{% endblock %}
+
+{% block dashboard_content %}
+{% include 'components/page-header.twig' with {
+    title: service.name,
+    description: 'জন্ম নিবন্ধন নম্বর ও জন্মতারিখ দিয়ে BDRIS থেকে জন্ম তথ্য যাচাই করুন এবং সনদ ডাউনলোড করুন।',
+} %}
+
+{% if flash_success %}
+    <div class="alert alert-success mb-5 flex items-start gap-2">
+        {{ icon('circle-check', 'w-5 h-5 shrink-0') }}
+        <p class="text-sm">{{ flash_success }}</p>
+    </div>
+{% endif %}
+{% if flash_error %}
+    <div class="alert alert-danger mb-5 flex items-start gap-2">
+        {{ icon('triangle-alert', 'w-5 h-5 shrink-0') }}
+        <p class="text-sm">{{ flash_error }}</p>
+    </div>
+{% endif %}
+
+{% if captchaError %}
+    <div class="alert alert-danger mb-5 flex items-start gap-2">
+        {{ icon('triangle-alert', 'w-5 h-5 shrink-0') }}
+        <div>
+            <p class="font-semibold">BDRIS ক্যাপচা লোড হয়নি</p>
+            <p class="text-sm">{{ captchaError }}</p>
+            <a href="/services/bdris/{{ service.slug }}" class="btn btn-ghost btn-sm mt-2">{{ icon('refresh-cw', 'w-4 h-4') }} আবার চেষ্টা করুন</a>
+        </div>
+    </div>
+{% endif %}
+
+{% if record %}
+    <div class="card mb-5 p-4">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-semibold text-neutral-800">জন্ম নিবন্ধন তথ্য</h2>
+            <div class="flex flex-wrap gap-2">
+                <form method="post" action="/services/bdris/{{ service.slug }}">
+                    <input type="hidden" name="_csrf" value="{{ csrf }}">
+                    <input type="hidden" name="do" value="certificate">
+                    <button type="submit" class="btn btn-primary btn-sm">{{ icon('file-down', 'w-4 h-4') }} সনদ PDF ডাউনলোড</button>
+                </form>
+                <form method="post" action="/services/bdris/{{ service.slug }}">
+                    <input type="hidden" name="_csrf" value="{{ csrf }}">
+                    <input type="hidden" name="do" value="clear">
+                    <button type="submit" class="btn btn-ghost btn-sm">{{ icon('search', 'w-4 h-4') }} নতুন অনুসন্ধান</button>
+                </form>
+            </div>
+        </div>
+
+        {% set labels = {
+            'registration_number': 'জন্ম নিবন্ধন নম্বর',
+            'registration_date': 'নিবন্ধনের তারিখ',
+            'issuance_date': 'ইস্যুর তারিখ',
+            'name_bn': 'নাম (বাংলা)',
+            'name_en': 'Name (English)',
+            'birth_date': 'জন্ম তারিখ',
+            'sex_en': 'লিঙ্গ / Sex',
+            'father_name_bn': 'পিতার নাম (বাংলা)',
+            'father_name_en': 'Father (English)',
+            'mother_name_bn': 'মাতার নাম (বাংলা)',
+            'mother_name_en': 'Mother (English)',
+            'place_of_birth_bn': 'জন্মস্থান (বাংলা)',
+            'place_of_birth_en': 'Place of Birth (English)',
+            'union_en': 'ইউনিয়ন',
+            'upazila_en': 'উপজেলা',
+            'district_en': 'জেলা'
+        } %}
+        <div class="overflow-x-auto">
+            <table class="table-base">
+                <tbody>
+                    {% for key, value in record %}
+                        {% if value and not (key starts with '_') %}
+                            <tr>
+                                <th class="w-56 text-left">{{ labels[key] ?? key }}</th>
+                                <td>{{ value }}</td>
+                            </tr>
+                        {% endif %}
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endif %}
+
+{% if captcha %}
+<div class="card p-4 sm:p-6">
+    <h2 class="text-base font-semibold text-neutral-800 mb-4">BDRIS যাচাইকরণ</h2>
+    <form method="post" action="/services/bdris/{{ service.slug }}" class="space-y-5">
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+        <input type="hidden" name="server_token" value="{{ captcha.server_token }}">
+        <input type="hidden" name="captcha_de_text" value="{{ captcha.captcha_de_text }}">
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+                <label for="ubrn" class="form-label">জন্ম নিবন্ধন নম্বর <span class="text-danger-600">*</span></label>
+                <input id="ubrn" name="ubrn" type="text" class="form-input" placeholder="১৭ ডিজিটের UBRN" required maxlength="17" pattern="\d{17}">
+            </div>
+            <div>
+                <label for="birthdate" class="form-label">জন্ম তারিখ <span class="text-danger-600">*</span></label>
+                <input id="birthdate" name="birthdate" type="text" class="form-input js-date-picker" placeholder="DD-MM-YYYY" required>
+            </div>
+        </div>
+
+        <div>
+            <label class="form-label">ক্যাপচা <span class="text-danger-600">*</span></label>
+            <div class="flex items-center gap-3 mb-2">
+                <img src="{{ captcha.image }}" alt="captcha" class="border rounded p-1 bg-white" style="width:280px;height:60px;object-fit:contain;">
+                <a href="/services/bdris/{{ service.slug }}" class="btn btn-ghost btn-sm" title="Refresh">{{ icon('refresh-cw', 'w-4 h-4') }}</a>
+            </div>
+            <input id="captcha" name="captcha" type="text" class="form-input" placeholder="ছবির লেখা লিখুন" required autocomplete="off">
+        </div>
+
+        <div class="flex items-center gap-3">
+            <button type="submit" class="btn btn-primary">{{ icon('search', 'w-4 h-4') }} যাচাই করুন</button>
+            <a href="/services" class="btn btn-ghost">ফিরে যান</a>
+        </div>
+    </form>
+</div>
+{% endif %}
+{% endblock %}

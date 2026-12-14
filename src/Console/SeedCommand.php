@@ -277,9 +277,12 @@ final class SeedCommand extends Command
                 'service_type' => 'manual',
                 'form_fields' => [
                     ['name' => 'registration_number', 'required' => true, 'label' => 'জন্ম নিবন্ধন নম্বর'],
+                    ['name' => 'date_of_registration', 'required' => true, 'label' => 'নিবন্ধনের তারিখ'],
+                    ['name' => 'date_of_issuance', 'required' => true, 'label' => 'ইস্যুর তারিখ'],
                     ['name' => 'birth_date', 'required' => true, 'label' => 'জন্ম তারিখ'],
                     ['name' => 'name_bn', 'required' => true, 'label' => 'নাম (বাংলা)'],
                     ['name' => 'name_en', 'required' => true, 'label' => 'Name (English)'],
+                    ['name' => 'sex', 'required' => true, 'label' => 'লিঙ্গ'],
                     ['name' => 'father_name_bn', 'required' => true, 'label' => 'পিতার নাম (বাংলা)'],
                     ['name' => 'father_name_en', 'required' => true, 'label' => 'Father (English)'],
                     ['name' => 'mother_name_bn', 'required' => true, 'label' => 'মাতার নাম (বাংলা)'],
