@@ -1,0 +1,70 @@
+{% extends 'layouts/dashboard.twig' %}
+
+{% block title %}আমার জন্ম নিবন্ধন সনদসমূহ — All Seba{% endblock %}
+
+{% block dashboard_content %}
+{% include 'components/page-header.twig' with {
+    title: 'আমার জন্ম নিবন্ধন সনদসমূহ',
+    description: 'আগে তৈরি করা সনদগুলো এখান থেকে আবার ডাউনলোড করুন',
+    backUrl: '/birth-certificate',
+    backLabel: 'নতুন সনদ তৈরি করুন',
+} %}
+
+<div class="card overflow-hidden">
+    {% if rows is empty %}
+        <div class="flex flex-col items-center gap-2 px-4 py-12 text-center">
+            <span class="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-400">
+                {{ icon('file-text', 'w-6 h-6') }}
+            </span>
+            <p class="text-sm text-neutral-500">এখনো কোনো সনদ তৈরি করা হয়নি।</p>
+            <a href="/birth-certificate" class="btn btn-primary btn-sm mt-1">জন্ম নিবন্ধন সনদ তৈরি করুন</a>
+        </div>
+    {% else %}
+        <div class="overflow-x-auto">
+            <table class="table-base">
+                <thead>
+                    <tr>
+                        <th>নিবন্ধন নম্বর</th>
+                        <th>নাম</th>
+                        <th>জন্ম তারিখ</th>
+                        <th>অর্ডার</th>
+                        <th>অবস্থা</th>
+                        <th>তৈরি হয়েছে</th>
+                        <th class="text-right">ফাইল</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                        <tr>
+                            <td class="font-mono text-xs">{{ row.registration_number }}</td>
+                            <td>
+                                {{ row.name_bn }}
+                                <span class="block text-xs text-neutral-400">{{ row.name_en }}</span>
+                            </td>
+                            <td>{{ row.birth_date|displaydate }}</td>
+                            <td class="font-mono text-xs">{{ row.reference }}</td>
+                            <td>{% include 'components/status-badge.twig' with { status: row.status } %}</td>
+                            <td class="text-sm text-neutral-500">{{ row.created_at|bndate }}</td>
+                            <td class="text-right">
+                                {% if row.has_file %}
+                                    <div class="flex justify-end gap-1">
+                                        <a href="/service-requests/{{ row.service_order_id }}/file?inline=1"
+                                           target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
+                                            {{ icon('eye', 'w-4 h-4') }} প্রিভিউ
+                                        </a>
+                                        <a href="/service-requests/{{ row.service_order_id }}/file" class="btn btn-ghost btn-sm">
+                                            {{ icon('file-down', 'w-4 h-4') }} ডাউনলোড
+                                        </a>
+                                    </div>
+                                {% else %}
+                                    <span class="text-xs text-neutral-400">ফাইল নেই</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

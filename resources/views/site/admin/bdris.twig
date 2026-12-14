@@ -65,6 +65,14 @@
                         {{ icon('file-down', 'w-4 h-4') }} সনদ PDF ডাউনলোড
                     </button>
                 </form>
+                <form method="post" action="/admin/bdris" target="_blank">
+                    <input type="hidden" name="_csrf" value="{{ csrf }}">
+                    <input type="hidden" name="do" value="certificate">
+                    <input type="hidden" name="inline" value="1">
+                    <button type="submit" class="btn btn-ghost btn-sm">
+                        {{ icon('eye', 'w-4 h-4') }} প্রিভিউ
+                    </button>
+                </form>
                 <form method="post" action="/admin/bdris">
                     <input type="hidden" name="_csrf" value="{{ csrf }}">
                     <input type="hidden" name="do" value="clear">

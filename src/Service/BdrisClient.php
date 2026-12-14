@@ -118,10 +118,59 @@ final class BdrisClient
 
         $parsed = self::parseBirthHtml($html);
         if (($parsed['registration_number'] ?? '') === '') {
-            throw new RuntimeException('জন্ম তথ্য পাওয়া যায়নি — নম্বর, জন্মতারিখ বা ক্যাপচা মেলেনি। আবার চেষ্টা করুন।');
+            throw new RuntimeException(self::failureMessage($html));
         }
 
         return $parsed;
+    }
+
+    /**
+     * The portal's own validation messages.
+     *
+     * The search page renders them into `.text-danger` spans, and they are the
+     * only way to tell "the captcha was wrong" from "no such record" without
+     * guessing. Public so the parser can be tested against a saved failure
+     * page without touching the network.
+     *
+     * @return string[]
+     */
+    public static function validationMessages(string $html): array
+    {
+        if (trim($html) === '') {
+            return [];
+        }
+
+        $xp = self::xpath($html);
+        $found = [];
+        foreach ($xp->query('//*[contains(@class,"text-danger")]') ?: [] as $node) {
+            $text = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
+            if ($text !== '') {
+                $found[] = $text;
+            }
+        }
+
+        return array_values(array_unique($found));
+    }
+
+    /**
+     * A Bengali reason for a lookup that produced no record.
+     *
+     * The portal always echoes a date-format message next to a captcha failure
+     * (its own regex is applied to a non-ISO rendering server-side), so the
+     * captcha is checked first: it is the one the user can act on.
+     */
+    private static function failureMessage(string $html): string
+    {
+        $messages = strtolower(implode(' ', self::validationMessages($html)));
+
+        if (str_contains($messages, 'captcha')) {
+            return 'ক্যাপচা সঠিক নয় বা মেয়াদোত্তীর্ণ হয়েছে — নতুন ক্যাপচা দিয়ে আবার চেষ্টা করুন।';
+        }
+        if (str_contains($messages, 'birthdate') || str_contains($messages, 'yyyy-mm-dd')) {
+            return 'জন্মতারিখের ফরম্যাট সঠিক নয় (YYYY-MM-DD) — নম্বর ও জন্মতারিখ মিলিয়ে আবার চেষ্টা করুন।';
+        }
+
+        return 'জন্ম তথ্য পাওয়া যায়নি — নম্বর ও জন্মতারিখ মিলিয়ে আবার চেষ্টা করুন।';
     }
 
     /**

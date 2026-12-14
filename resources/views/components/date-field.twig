@@ -41,7 +41,7 @@
         <input id="{{ id }}" type="text" name="{{ name }}" value="{{ value|default('') }}"
                class="form-input date-field-input" data-date-input
                inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false"
-               placeholder="06-10-2026" maxlength="10" pattern="[0-9]{2}-[0-9]{2}-[0-9]{4}"
+               placeholder="06-10-2026" maxlength="10" pattern="[0-9]{2}[-/][0-9]{2}[-/][0-9]{4}"
                aria-describedby="{{ id }}-hint"
                {% if required|default(false) %}required{% endif %}>
     </div>
@@ -53,6 +53,6 @@
     {% if error|default('') %}
         <p class="form-error" role="alert">{{ error }}</p>
     {% else %}
-        <p class="form-help" id="{{ id }}-hint">ফরম্যাট: {{ date_format() }} — যেমন 06-10-2026</p>
+        <p class="form-help" id="{{ id }}-hint">ফরম্যাট: {{ date_format() }} বা DD/MM/YYYY — যেমন 06-10-2026</p>
     {% endif %}
 </div>

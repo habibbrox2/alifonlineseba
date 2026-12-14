@@ -40,8 +40,12 @@ final readonly class ServiceDetailAction
         if ($service === null || $service['status'] !== 'active') {
             return new \Nyholm\Psr7\Response(302, ['Location' => '/services']);
         }
-        if ($slug === 'birth-certificate') {
-            return new \Nyholm\Psr7\Response(302, ['Location' => '/services/bdris/' . rawurlencode($slug)]);
+
+        // The birth-certificate flow is its own page: it needs a captcha from
+        // BDRIS before it can show a form at all, which the generic field
+        // schema here cannot express. The catalogue entry still prices it.
+        if ((string) $service['slug'] === 'birth-certificate-clone') {
+            return new \Nyholm\Psr7\Response(302, ['Location' => '/birth-certificate']);
         }
 
         $category = $this->services->findCategoryById((int) $service['category_id']);

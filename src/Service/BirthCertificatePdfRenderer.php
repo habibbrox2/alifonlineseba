@@ -54,6 +54,20 @@ final class BirthCertificatePdfRenderer implements ServiceDocumentRenderer
         try {
             $html = $this->twig->render('pdf/birth/birth_certificate.twig', $parameters);
             $mpdf = $this->mpdf();
+
+            // The certificate was designed to print over the union's own
+            // background, and the upstream helper set it the same way: the
+            // body background is stretched to the page (resize 6) rather than
+            // tiled. The path is passed with forward slashes because mPDF
+            // treats a backslash as an escape inside the CSS url().
+            $background = str_replace('\\', '/', __DIR__ . '/../../resources/views/pdf/birth/assets/images/birth-bg.png');
+            if (is_readable($background)) {
+                $mpdf->SetDefaultBodyCSS('background', "url('" . $background . "')");
+                $mpdf->SetDefaultBodyCSS('background-image-resize', 6);
+                $mpdf->SetDefaultBodyCSS('background-repeat', 'no-repeat');
+                $mpdf->SetDefaultBodyCSS('background-position', 'center center');
+            }
+
             $mpdf->WriteHTML(self::withoutNamedPageSize($html));
 
             return (string) $mpdf->Output('', 'S');
@@ -125,28 +139,60 @@ final class BirthCertificatePdfRenderer implements ServiceDocumentRenderer
     }
 
     /**
-     * mPDF configured with the Bengali fonts.
+     * mPDF configured the way the upstream certificate helper configured it.
      *
-     * Registered from `resources/fonts/` so the .ttf files are part of the
-     * repository rather than a vendor directory that an upgrade can move.
+     * Two things here are load-bearing for Bengali and are easy to lose in a
+     * port:
+     *
+     * - `useOTL => 0xFF` turns on OpenType layout for the font. Without it the
+     *   conjuncts and vowel signs are emitted as their separate code points,
+     *   which is what makes a certificate look almost right but read wrong.
+     * - `autoScriptToLang` + `autoLangToFont` let mPDF detect the Bengali
+     *   script and pick the registered font for it, instead of trusting every
+     *   CSS `font-family` in the imported template to spell the name exactly.
+     *
+     * `default_font` matters for the same reason: the template leaves several
+     * cells without a family, and the default has to be one that can draw them.
+     * Font subsetting is off as upstream had it: the embedded full font keeps
+     * the PDF's text extractable, which is the difference between a certificate
+     * a portal can read and a picture of one.
      */
     private function mpdf(): Mpdf
     {
-        $fonts = dirname(__DIR__, 2) . '/resources/fonts';
-        $temp = dirname(__DIR__, 2) . '/runtime/mpdf';
+        $root = dirname(__DIR__, 2);
+        // The fonts that came with the imported certificate live beside it;
+        // the project-wide Bengali fonts stay the fallback for anything the
+        // upstream set does not define.
+        $birthFonts = $root . '/resources/views/pdf/birth/assets/fonts';
+        $sharedFonts = $root . '/resources/fonts';
+        $temp = $root . '/runtime/mpdf';
 
         if (!is_dir($temp)) {
             @mkdir($temp, 0o750, true);
         }
 
-        return new Mpdf([
-            'fontDir' => $fonts,
+        $mpdf = new Mpdf([
+            'fontDir' => [$birthFonts, $sharedFonts],
             'fontdata' => [
-                'solaimanlipi' => ['R' => 'SolaimanLipi.ttf'],
-                'nikosh' => ['R' => 'Nikosh.ttf'],
+                // Bold is a real file, not the synthetic weight mPDF would
+                // otherwise smear onto the regular one: the certificate title
+                // is `<b>` and the source shipped SolaimanLipi-Bold for it.
+                'solaimanlipi' => ['R' => 'SolaimanLipi.ttf', 'B' => 'SolaimanLipi-Bold.ttf', 'useOTL' => 0xFF],
+                'nikosh' => ['R' => 'Nikosh.ttf', 'useOTL' => 0xFF],
+                'helvetica' => ['R' => 'Helvetica.ttf', 'useOTL' => 0xFF],
+                'dejavuserif' => ['R' => 'DejaVuSerif.ttf', 'useOTL' => 0xFF],
             ],
+            'default_font' => 'solaimanlipi',
+            'enableFontSubsetting' => false,
+            'dpi' => 96,
             'tempDir' => $temp,
             'mode' => 'utf-8',
         ]);
+
+        $mpdf->autoScriptToLang = true;
+        $mpdf->autoLangToFont = true;
+        $mpdf->useSubstitutions = true;
+
+        return $mpdf;
     }
 }

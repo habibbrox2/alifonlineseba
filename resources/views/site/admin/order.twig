@@ -198,7 +198,7 @@
             {% endif %}
         </section>
 
-        {% if resultEntries %}
+        {% if resultEntries and (metadata.provider is not defined or metadata.provider != 'mock-nid-make') %}
             <section class="card p-6">
                 <h2 class="mb-4 flex items-center gap-2 text-lg font-bold text-neutral-900">
                     {{ icon('file-text', 'w-5 h-5 text-primary-600') }} স্বয়ংক্রিয় ফলাফল
@@ -323,6 +323,12 @@
                        target="_blank" rel="noopener">
                         {{ icon('arrow-down', 'w-4 h-4') }} ডাউনলোড করে দেখুন
                     </a>
+                    {% if order.deliverable_mime == 'application/pdf' %}
+                        <a href="/service-requests/{{ order.id }}/file?inline=1" class="btn btn-ghost btn-sm mt-3"
+                           target="_blank" rel="noopener">
+                            {{ icon('eye', 'w-4 h-4') }} ব্রাউজারে প্রিভিউ
+                        </a>
+                    {% endif %}
                 </div>
             {% endif %}
 

@@ -14,7 +14,7 @@
 - **ধরন:** `autoGenerate() === true`; অর্ডার `processing` অবস্থায় জন্মায় এবং `ServiceManager::settleAutoOrders()` নির্দিষ্ট বিলম্বের পর নিজে থেকেই সেটল করে।
 - **ডেটা:** `src/Service/BirthCertificateData.php` — ফিল্ড ভ্যালিডেশন, ডিফল্ট মান, তারিখের কথায় রূপান্তর এবং ডিটারমিনিস্টিক ১৭-ডিজিট নিবন্ধন নম্বর।
 - **PDF:** `src/Service/BirthCertificatePdfRenderer.php` + `resources/views/pdf/birth/birth_certificate.twig` (mPDF, SolaimanLipi/Nikosh ফন্ট, QR কোড ও বারকোড)। Twig টেমপ্লেটটি CashLessUnionSoft থেকে হুবহু আনা হয়েছে; প্রয়োজনীয় ভেরিয়েবল ও `bn` ফিল্টার রেন্ডারার/`TwigExtension` সরবরাহ করে, টেমপ্লেট নিজে সম্পাদনা করা হয় না।
-- **ডেলিভারেবল:** `ServiceManager` সেটল হওয়া অর্ডারের PDF `DeliverableStorage`-এ রেখে সার্ভিস হিস্ট্রিতে যুক্ত করে।
+- **ডেলিভারেবল:** `ServiceManager` সেটল হওয়া অর্ডারের PDF `DeliverableStorage`-এ রেখে সার্ভিস হিস্ট্রিতে যুক্ত করে। `/service-requests/{id}/file` ডিফল্টে ডাউনলোড দেয়; `?inline=1` দিলে PDF ব্রাউজারেই প্রিভিউ হয় (সনদ তালিকা ও BDRIS পেজে আলাদা প্রিভিউ/ডাউনলোড বাটন আছে)।
 
 > ডেটা শুধু গ্রাহকের দেওয়া উত্তর থেকে আসে। এটি ডেমো সনদ এবং সরকারি জন্ম নিবন্ধন রেকর্ড নয়।
 

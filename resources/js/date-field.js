@@ -18,8 +18,9 @@
  * No jQuery, no calendar component, no build step beyond the copy this file
  * already gets from `scripts/sync-js.js`:
  *
- * - typing is digits only, and the dashes are inserted for you (a phone's
- *   number pad has no hyphen key, which is the whole point of `inputmode`);
+ * - typing is digits plus the separator you choose (dash or slash), and the
+ *   separators are inserted for you (a phone's number pad has no hyphen key,
+ *   which is the whole point of `inputmode`);
  * - the caret is put back where the digits left off, so editing the middle of
  *   a date works instead of jumping to the end;
  * - the calendar button is a real `<input type="date">` sitting transparently
@@ -30,23 +31,30 @@
  *   message the server would have sent, in the same place.
  */
 
-const ERROR_MESSAGE = 'সঠিক তারিখ লিখুন — DD-MM-YYYY (যেমন: 06-10-2026)।';
+const ERROR_MESSAGE = 'সঠিক তারিখ লিখুন — DD-MM-YYYY বা DD/MM/YYYY (যেমন: 06-10-2026)।';
 
 /** Only digits survive a keystroke, and never more than a year's worth. */
 function digitsOf(value) {
     return String(value).replace(/\D+/g, '').slice(0, 8);
 }
 
-/** `06102026` → `06-10-2026`, one dash per group, nothing else. */
-function format(value) {
+/**
+ * `06102026` → `06-10-2026` (or `06/10/2026`), one separator per group.
+ *
+ * The separator is the one the person is typing with. Both are accepted by
+ * the server (`ServiceDate`), and rewriting a typed slash to a dash makes the
+ * field fight the typist for no reason.
+ */
+function format(value, separator) {
+    const sep = separator || '-';
     const d = digitsOf(value);
     if (d.length <= 2) {
         return d;
     }
     if (d.length <= 4) {
-        return d.slice(0, 2) + '-' + d.slice(2);
+        return d.slice(0, 2) + sep + d.slice(2);
     }
-    return d.slice(0, 2) + '-' + d.slice(2, 4) + '-' + d.slice(4);
+    return d.slice(0, 2) + sep + d.slice(2, 4) + sep + d.slice(4);
 }
 
 /**
@@ -81,10 +89,11 @@ function verified(year, month, day) {
     return y + '-' + pad(mo) + '-' + pad(d);
 }
 
-/** `2026-10-06` → `06-10-2026`. Input here is already verified. */
-function toDisplay(iso) {
+/** `2026-10-06` → `06-10-2026` (or `06/10/2026`). Input here is already verified. */
+function toDisplay(iso, separator) {
+    const sep = separator || '-';
     const parts = String(iso).split('-');
-    return parts[2] + '-' + parts[1] + '-' + parts[0];
+    return parts[2] + sep + parts[1] + sep + parts[0];
 }
 
 /**
@@ -146,7 +155,14 @@ function wire(wrapper) {
         const caret = input.selectionStart == null ? input.value.length : input.selectionStart;
         const digitsBefore = (input.value.slice(0, caret).match(/\d/g) || []).length;
 
-        input.value = format(input.value);
+        // Remember the separator being typed: a slash entered after the day
+        // group is dropped from the partial value but has to come back once
+        // the month group starts. Defaults to the canonical dash.
+        const typed = input.value.match(/[-\/]/);
+        const separator = typed ? typed[0] : (input.dataset.dateSeparator || '-');
+        input.dataset.dateSeparator = separator;
+
+        input.value = format(input.value, separator);
 
         let seen = 0;
         let at = digitsBefore === 0 ? 0 : input.value.length;
@@ -216,7 +232,7 @@ function wire(wrapper) {
         if (iso === null) {
             return;
         }
-        input.value = toDisplay(iso);
+        input.value = toDisplay(iso, input.dataset.dateSeparator || '-');
         validate();
         input.dispatchEvent(new Event('input', { bubbles: true }));
     });

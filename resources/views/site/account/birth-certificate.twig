@@ -1,0 +1,126 @@
+{% extends 'layouts/dashboard.twig' %}
+
+{% block title %}জন্ম নিবন্ধন সনদ — All Seba{% endblock %}
+
+{% block dashboard_content %}
+{% include 'components/page-header.twig' with {
+    title: 'জন্ম নিবন্ধন সনদ',
+    description: 'BDRIS থেকে জন্ম তথ্য এনে সনদ তৈরি করুন',
+    backUrl: '/dashboard',
+    backLabel: 'ড্যাশবোর্ডে ফিরে যান',
+} %}
+
+{% if lookupError %}
+    <div class="alert alert-danger mb-5">
+        {{ lookupError }}
+        <a href="/birth-certificate" class="btn btn-ghost btn-sm mt-2">আবার চেষ্টা করুন</a>
+    </div>
+{% endif %}
+
+{% if not lookup %}
+    <div class="card mb-5 p-4 sm:p-6">
+        <h2 class="mb-1 flex items-center gap-2 text-lg font-bold text-neutral-900">
+            {{ icon('search', 'w-5 h-5 text-primary-600') }} জন্ম তথ্য আনুন
+        </h2>
+        <p class="mb-5 text-sm text-neutral-500">
+            জন্ম নিবন্ধন নম্বর ও জন্মতারিখ দিয়ে সরকারি BDRIS পোর্টাল থেকে তথ্য নিন। ক্যাপচা একবারই ব্যবহারযোগ্য।
+        </p>
+
+        {% if captcha %}
+            <form method="post" action="/birth-certificate" class="space-y-5"
+                  x-data="{ busy: false }" @submit="busy = true">
+                <input type="hidden" name="_csrf" value="{{ csrf }}">
+                <input type="hidden" name="do" value="lookup">
+                <input type="hidden" name="server_token" value="{{ captcha.token }}">
+                <input type="hidden" name="captcha_de_text" value="{{ captcha.captcha_de_text }}">
+
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div>
+                        <label for="ubrn" class="form-label">জন্ম নিবন্ধন নম্বর (UBRN) <span class="text-danger-600">*</span></label>
+                        <input id="ubrn" name="ubrn" type="text" inputmode="numeric" maxlength="17"
+                               class="form-input" placeholder="20002611471127204" required>
+                        <p class="form-help">১৭ ডিজিটের জন্ম নিবন্ধন নম্বর।</p>
+                    </div>
+                    {% include 'components/date-field.twig' with {
+                        id: 'birthdate',
+                        name: 'birthdate',
+                        label: 'জন্ম তারিখ',
+                        value: '',
+                        required: true,
+                    } %}
+                </div>
+
+                <div>
+                    <span class="form-label">ক্যাপচা <span class="text-danger-600">*</span></span>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <img src="{{ captcha.captcha_data_uri }}" alt="BDRIS ক্যাপচা"
+                             class="rounded-lg border border-neutral-200 bg-white p-1" width="180" height="60">
+                        <input name="captcha" type="text" class="form-input sm:w-56" autocomplete="off"
+                               placeholder="ছবিতে যা দেখা যাচ্ছে" required>
+                    </div>
+                    <p class="form-help">ছবির অক্ষরগুলো লিখুন।</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <button type="submit" class="btn btn-primary" :disabled="busy">
+                        <span x-show="!busy" class="inline-flex items-center gap-1.5">
+                            {{ icon('search', 'w-4 h-4') }} তথ্য আনুন
+                        </span>
+                        <span x-show="busy" x-cloak class="inline-flex items-center gap-1.5">
+                            {{ icon('loader-circle', 'w-4 h-4 animate-spin') }} BDRIS থেকে আনা হচ্ছে…
+                        </span>
+                    </button>
+                    <a href="/birth-certificate" class="btn btn-ghost btn-sm">{{ icon('refresh-cw', 'w-4 h-4') }} নতুন ক্যাপচা</a>
+                </div>
+            </form>
+        {% endif %}
+    </div>
+{% else %}
+    <div class="mb-5 rounded-xl border border-success-200 bg-success-50 px-4 py-3 text-sm text-success-800">
+        {{ icon('check-circle', 'inline w-4 h-4') }}
+        BDRIS থেকে জন্ম তথ্য পাওয়া গেছে। নিচের ফর্মে প্রয়োজনীয় ঘর পূরণ করুন — তারপর সনদ তৈরি হবে।
+    </div>
+
+    {% if formError %}
+        <div class="alert alert-danger mb-5">{{ formError }}</div>
+    {% endif %}
+
+    <form method="post" action="/birth-certificate" class="space-y-5"
+          x-data="{ busy: false }" @submit="busy = true">
+        <input type="hidden" name="_csrf" value="{{ csrf }}">
+        <input type="hidden" name="do" value="submit">
+
+        {% for group, items in groups %}
+            <section class="card p-4 sm:p-6">
+                <h2 class="mb-4 flex items-center gap-2 text-base font-bold text-neutral-900">
+                    {{ icon(group starts with 'ঠিকানা' ? 'map-pin' : 'file-text', 'w-4 h-4 text-primary-600') }} {{ group }}
+                </h2>
+                <div class="grid gap-5 sm:grid-cols-2">
+                    {% for field in items %}
+                        {% include 'components/form-row.twig' with { field: field } %}
+                    {% endfor %}
+                </div>
+            </section>
+        {% endfor %}
+
+        <div class="flex flex-wrap items-center gap-3 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3">
+            <span class="text-sm font-semibold text-primary-900">
+                সনদ তৈরি করলে {{ service ? service.price|money : '' }} ব্যালেন্স থেকে কাটা হবে
+            </span>
+            <span class="text-xs text-primary-700">আপনার ব্যালেন্স: {{ identity.balance|money }}</span>
+            <button type="submit" class="btn btn-primary ml-auto" :disabled="busy">
+                <span x-show="!busy" class="inline-flex items-center gap-1.5">
+                    {{ icon('file-down', 'w-4 h-4') }} সনদ তৈরি করুন
+                </span>
+                <span x-show="busy" x-cloak class="inline-flex items-center gap-1.5">
+                    {{ icon('loader-circle', 'w-4 h-4 animate-spin') }} সনদ তৈরি হচ্ছে…
+                </span>
+            </button>
+        </div>
+    </form>
+{% endif %}
+
+<a href="/birth-certificates" class="btn btn-ghost btn-sm mt-5">
+    {{ icon('history', 'w-4 h-4') }} আমার তৈরি করা সনদসমূহ
+</a>
+{% endblock %}

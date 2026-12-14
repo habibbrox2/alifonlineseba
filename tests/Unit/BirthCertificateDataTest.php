@@ -8,6 +8,7 @@ use App\Service\BirthCertificateData;
 
 use function PHPUnit\Framework\assertArrayHasKey;
 use function PHPUnit\Framework\assertMatchesRegularExpression;
+use function PHPUnit\Framework\assertNotNull;
 use function PHPUnit\Framework\assertSame;
 use function PHPUnit\Framework\assertTrue;
 
@@ -19,12 +20,8 @@ use function PHPUnit\Framework\assertTrue;
 final class BirthCertificateDataTest extends \Codeception\Test\Unit
 {
     /** @var array<string, string> */
-        /** @var array<string, string> */
     private const COMPLETE = [
-        'registration_number' => '20012611471127204',
-        'date_of_registration' => '2001-10-24',
-        'date_of_issuance' => '2001-11-01',
-        'name_bn' => 'সুমাইয়া আক্তার আঁখি',
+        'name_bn' => 'মোছাঃ সুমাইয়া আক্তার',
         'name_en' => 'Sumaiya Akter',
         'sex' => 'নারী',
         'birth_date' => '2001-10-23',
@@ -88,6 +85,43 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
         assertSame([], BirthCertificateData::validate(self::COMPLETE));
     }
 
+    public function testVerifyCodeAndLinkAreFilledAsAMatchingPair(): void
+    {
+        $values = BirthCertificateData::normalise(self::COMPLETE);
+
+        $entry = null;
+        foreach (BirthCertificateData::VERIFY_CODES as $candidate) {
+            if ($candidate['label'] === $values['verify_key']) {
+                $entry = $candidate;
+            }
+        }
+
+        assertNotNull($entry, 'The printed key must be one of the ported codes.');
+        assertSame($entry['url'], $values['verify_link']);
+        assertSame($values['verify_link'], $values['qr_payload'], 'The QR encodes the verify link.');
+    }
+
+    public function testTheVerifyCodeIsStableAcrossRuns(): void
+    {
+        assertSame(
+            BirthCertificateData::normalise(self::COMPLETE)['verify_key'],
+            BirthCertificateData::normalise(self::COMPLETE)['verify_key'],
+            'A retry must print the same verification code.',
+        );
+    }
+
+    public function testASuppliedVerifyPairIsKept(): void
+    {
+        $values = BirthCertificateData::normalise(self::COMPLETE + [
+            'verify_key' => 'CUSTOM',
+            'verify_link' => 'https://example.test/verify?key=x',
+        ]);
+
+        assertSame('CUSTOM', $values['verify_key']);
+        assertSame('https://example.test/verify?key=x', $values['verify_link']);
+        assertSame('https://example.test/verify?key=x', $values['qr_payload']);
+    }
+
     public function testABdrisRecordIsMappedOntoTheSameKeys(): void
     {
         $mapped = BirthCertificateData::fromBdris([
@@ -114,5 +148,105 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
 
         $normalised = BirthCertificateData::normalise($mapped);
         assertSame('Twenty Third of October Two Thousand One', $normalised['birth_date_words_en']);
+    }
+
+    public function testTheAddressIsComposedFromItsParts(): void
+    {
+        $values = BirthCertificateData::withComposedAddress([
+            'village' => 'মিরপুর',
+            'post_office' => 'মিরপুর',
+            'ward_number' => '10',
+            'upazila' => 'মিরপুর',
+            'district_bn' => 'ঢাকা',
+            'district_en' => 'Dhaka',
+            'permanent_address_bn' => '',
+            'permanent_address_en' => '',
+        ]);
+
+        assertSame('মিরপুর, মিরপুর, ওয়ার্ড নং 10, মিরপুর, ঢাকা', $values['permanent_address_bn']);
+        assertSame('মিরপুর, মিরপুর, Ward No 10, মিরপুর, Dhaka', $values['permanent_address_en']);
+    }
+
+    public function testATypedAddressIsNotOverwritten(): void
+    {
+        $values = BirthCertificateData::withComposedAddress([
+            'village' => 'মিরপুর',
+            'district_bn' => 'ঢাকা',
+            'permanent_address_bn' => 'আমার নিজের লেখা ঠিকানা',
+            'permanent_address_en' => 'My own address',
+        ]);
+
+        assertSame('আমার নিজের লেখা ঠিকানা', $values['permanent_address_bn']);
+        assertSame('My own address', $values['permanent_address_en']);
+    }
+
+    /**
+     * Every input the upstream BDRIS form carries, copied from
+     * resources/views/pdf/birth/form.twig. The lookup fields are step 1 and
+     * csrf/id are the framework's, so they are not part of the certificate form.
+     *
+     * @var string[]
+     */
+    private const SOURCE_FORM_FIELDS = [
+        'registration_number', 'date_of_registration', 'date_of_issuance',
+        'name_bn', 'name_en', 'birth_date', 'sex',
+        'father_name_bn', 'father_name_en', 'father_nationality_en', 'father_nationality_bn',
+        'mother_name_bn', 'mother_name_en', 'mother_nationality_en', 'mother_nationality_bn',
+        'district_office_en', 'district_office_bn', 'upazila_office_en', 'upazila_office_bn',
+        'union_office_en', 'union_office_bn', 'office_name_en', 'office_name_bn',
+        'country_en', 'country_bn', 'district_en', 'district_bn',
+        'permanent_address_bn', 'permanent_address_en', 'verify_key', 'verify_link',
+    ];
+
+    public function testTheFormCarriesEveryFieldOfTheUpstreamBdrisForm(): void
+    {
+        $names = array_map(static fn ($field): string => $field->name, BirthCertificateData::formFields());
+
+        assertSame(
+            [],
+            array_values(array_diff(self::SOURCE_FORM_FIELDS, $names)),
+            'A field the BDRIS form collects but ours drops can never reach the certificate.',
+        );
+    }
+
+    public function testTheGroupsCoverEachFieldExactlyOnce(): void
+    {
+        $names = array_map(static fn ($field): string => $field->name, BirthCertificateData::formFields());
+        $grouped = array_merge(...array_values(BirthCertificateData::FORM_GROUPS));
+
+        assertSame(count($grouped), count(array_unique($grouped)), 'A field in two groups renders twice.');
+        sort($names);
+        sort($grouped);
+        assertSame($names, $grouped, 'A field with no group is never shown.');
+    }
+
+    public function testPrefillLeavesTheAddressForTheCustomer(): void
+    {
+        $values = BirthCertificateData::prefill([
+            'registration_number' => '20012611471127204',
+            'name_bn' => 'সুমাইয়া',
+            'name_en' => 'Sumaiya',
+            'birth_date' => '2001-10-23',
+            'district_en' => 'Dhaka',
+            'union_en' => 'Birulia',
+            'office_location_en' => 'Birulia, Savar, Dhaka.',
+        ]);
+
+        assertSame('20012611471127204', $values['registration_number']);
+        assertSame('Dhaka', $values['district_en']);
+        assertSame('', $values['permanent_address_bn'], 'The address is the customer’s to type.');
+        assertSame('', $values['permanent_address_en']);
+        assertSame('Birulia Union Parishad', $values['office_name_en'], 'The issuing office comes from the record.');
+    }
+
+    public function testPrefillKeepsWhatWasPostedAfterARejectedSubmit(): void
+    {
+        $values = BirthCertificateData::prefill(
+            ['registration_number' => '20012611471127204', 'name_bn' => 'পুরনো নাম', 'name_en' => 'Old'],
+            ['name_bn' => 'নতুন নাম', 'permanent_address_bn' => 'মিরপুর, ঢাকা'],
+        );
+
+        assertSame('নতুন নাম', $values['name_bn']);
+        assertSame('মিরপুর, ঢাকা', $values['permanent_address_bn']);
     }
 }

@@ -56,7 +56,42 @@ final class BirthCertificateData
         'permanent_address_bn',
         'permanent_address_en',
         'verify_key',
+        'verify_link',
         'qr_payload',
+    ];
+
+    /**
+     * The BDRIS verification codes the source form's script carries.
+     *
+     * Ported verbatim from CashLessUnionSoft's
+     * `resources/views/pdf/birth/form.twig` (`qrList`): each entry is the
+     * short code printed under the QR and the government verification URL it
+     * encodes. The source picked one at random on submit; here the pick is
+     * derived from the registration number instead, so a retry prints the
+     * same certificate rather than a different verification link.
+     *
+     * @var list<array{label: string, url: string}>
+     */
+    public const VERIFY_CODES = [
+        ['label' => 'DZIH', 'url' => 'https://bdris.gov.bd/certificate/verify?key=Y2p7chu0b0iI8aWymonnhfkpKoOKE3J5kRsiGb0ZVOe0SqgyoCnMtFT+wx+Ikn/O'],
+        ['label' => 'DMIQ', 'url' => 'https://bdris.gov.bd/certificate/verify?key=5gsdKUqk6MwdcGXYQrJJ3oFDeWtXYcK8sjPw9HTPyimw/CAb4Mia41mwDYBdwU/z'],
+        ['label' => 'AEMA', 'url' => 'https://bdris.gov.bd/certificate/verify?key=NstWvr0h0rOGf84T/VVLyG/k4N0SH4MULThJN9NKQzrcZXdnNjfrHy3f6R3cKkcP'],
+        ['label' => 'DZAT', 'url' => 'https://bdris.gov.bd/certificate/verify?key=OIiMe6rH45iFPmnRzA/2W1gASUxE2CJpSQmjFJm14xfirLj2DembIqZEkwD9Inkp'],
+        ['label' => 'IRIA', 'url' => 'https://bdris.gov.bd/certificate/verify?key=znKwFj1Z1NAmN1Pgt4f/wcjTogYsu7aOytY8p2pk3OvTRDJkegjZjefRlv1GgJ+u'],
+        ['label' => 'MAQD', 'url' => 'https://bdris.gov.bd/certificate/verify?key=91hH0Ht2UnbtSxzDSQpzO5NLauhPq81Uvy114DcIk53FmqgsBAI7ZlvyLSDM5Iqy'],
+        ['label' => 'DDMH', 'url' => 'https://bdris.gov.bd/certificate/verify?key=rPoF+qcBcwODdoTtn8biIPi9cvHSfXnVPEPNNOUd3Ix38bWe0vCYlLP0ysVR+bc8'],
+        ['label' => 'DZTT', 'url' => 'https://bdris.gov.bd/certificate/verify?key=PdwV9eHWjSV3eWbxThcEqaogao0TiCsxs8sg5VtP6SNc14xK/Yfajs4954pFaJfU'],
+        ['label' => 'ZEZRE', 'url' => 'https://bdris.gov.bd/certificate/verify?key=nsSAh9yO6R/QetKFH899yJSjnKBCXDNhKO7DG3kfG7KZOdCboFC60NpIICbdXCQv'],
+        ['label' => 'DDZM', 'url' => 'https://bdris.gov.bd/certificate/verify?key=AhX9zHArrgD3bLqQvjyTHlN7qF5DaXAa6bFj801oZTTZ7Lp4Nyxvq9OLmqlsc491'],
+        ['label' => 'ZEEIE', 'url' => 'https://bdris.gov.bd/certificate/verify?key=k9rykUTNm/xM73y6nwCC4oaDZmt2pvletGaR3wJSPfBuvA3vBZyNzpweReR6qJHF'],
+        ['label' => 'ADIR', 'url' => 'https://bdris.gov.bd/certificate/verify?key=56foR9QKKt9a+Xdom87ylcEjCLG45AElgQOfZb6bmIqhS4l/Ce1nJ2VmOtHQwqle'],
+        ['label' => 'IETH', 'url' => 'https://bdris.gov.bd/certificate/verify?key=6d1CQZNFkSvp46ghw/qwHtIoARVQHfpeqJPZ3lVO1A8HZFHetiiw1fu2GtTXABzb'],
+        ['label' => 'IEZZ', 'url' => 'https://bdris.gov.bd/certificate/verify?key=A7LqeoCnIYVv0qVo/pyprhvWeCNwA6aSEkudsKy0QkfLBmABTuekwbzPOf4CKGwf'],
+        ['label' => 'ZTAEQ', 'url' => 'https://bdris.gov.bd/certificate/verify?key=hisAFc9pnrNEhdHDJUHQbX2BoEe/JL9It39SLDviZvwCqModq8f1H8etGB3xA3xY'],
+        ['label' => 'DQAD', 'url' => 'https://bdris.gov.bd/certificate/verify?key=YFaHOT//CV1uqiybJO+u0pWISRkESmWrg965Ra5IL+Fe5d1y8uB8/DrLH6cAnE0H'],
+        ['label' => 'ERRD', 'url' => 'https://bdris.gov.bd/certificate/verify?key=S/m6tkNVXq24lDXol5XRdF6zC/FRDZq327Fk7Ur9UJX94kJHLkB5tA2nX83QsVYF'],
+        ['label' => 'MQRH', 'url' => 'https://bdris.gov.bd/certificate/verify?key=t4XrmK6bxfBNak+8YkVut37SDwjtIEmAp9ukukEHjL/E8NlGT/i1vlswjj++de+m'],
+        ['label' => 'ZIDIR', 'url' => 'https://bdris.gov.bd/certificate/verify?key=IXJ4ukq9GENXhP1RC83veooWrWFx6870razHrtcxxM1MwA9yP9wOazyzOMF5m4xO'],
     ];
 
     /**
@@ -66,9 +101,6 @@ final class BirthCertificateData
      * validates the same set before it renders a certificate.
      */
     public const REQUIRED = [
-        'registration_number' => 'নিবন্ধন নম্বর',
-        'date_of_registration' => 'নিবন্ধনের তারিখ',
-        'date_of_issuance' => 'ইস্যুর তারিখ',
         'name_bn' => 'নাম (বাংলা)',
         'name_en' => 'নাম (ইংরেজি)',
         'sex' => 'লিঙ্গ',
@@ -82,6 +114,97 @@ final class BirthCertificateData
         'permanent_address_bn' => 'স্থায়ী ঠিকানা (বাংলা)',
         'permanent_address_en' => 'স্থায়ী ঠিকানা (ইংরেজি)',
     ];
+
+    /**
+     * The certificate form, grouped the way the upstream BDRIS form groups it.
+     *
+     * Every input the source form carries is here, including the Bangla/English
+     * pairs that the source only kept as hidden companions of a dropdown: this
+     * project has no district/upazila tables to drive those selects, so both
+     * spellings are plain text and both reach the printed certificate.
+     *
+     * @var array<string, list<string>>
+     */
+    public const FORM_GROUPS = [
+        'নিবন্ধন তথ্য' => ['registration_number', 'date_of_registration', 'date_of_issuance', 'verify_key', 'verify_link'],
+        'ব্যক্তিগত তথ্য' => ['name_bn', 'name_en', 'birth_date', 'sex'],
+        'পিতার তথ্য' => ['father_name_bn', 'father_name_en', 'father_nationality_bn', 'father_nationality_en'],
+        'মাতার তথ্য' => ['mother_name_bn', 'mother_name_en', 'mother_nationality_bn', 'mother_nationality_en'],
+        'অফিস তথ্য' => [
+            'office_name_bn', 'office_name_en',
+            'union_office_bn', 'union_office_en',
+            'upazila_office_bn', 'upazila_office_en',
+            'district_office_bn', 'district_office_en',
+        ],
+        'ঠিকানা' => [
+            'village', 'post_office', 'ward_number', 'upazila',
+            'district_bn', 'district_en',
+            'country_bn', 'country_en',
+            'permanent_address_bn', 'permanent_address_en',
+        ],
+    ];
+
+    /**
+     * Form schema for the customer certificate page.
+     *
+     * Labels are the ones the upstream form used; required mirrors
+     * {@see REQUIRED} plus the registration number, which BDRIS always returns
+     * and which the certificate is identified by.
+     *
+     * @return list<\App\ServiceProvider\ServiceField>
+     */
+    public static function formFields(): array
+    {
+        $definitions = [
+            'registration_number' => ['নিবন্ধন নম্বর', 'text', true, '১৭ ডিজিট'],
+            'date_of_registration' => ['নিবন্ধনের তারিখ', 'date', false, ''],
+            'date_of_issuance' => ['ইস্যুর তারিখ', 'date', false, ''],
+            'verify_key' => ['ভেরিফাই কী', 'text', false, ''],
+            'verify_link' => ['ভেরিফাই লিংক', 'text', false, 'https://…'],
+
+            'name_bn' => ['নাম (বাংলা)', 'text', true, ''],
+            'name_en' => ['নাম (ইংরেজি)', 'text', true, ''],
+            'birth_date' => ['জন্ম তারিখ', 'date', true, ''],
+            'sex' => ['লিঙ্গ', 'text', true, 'পুরুষ / নারী / অন্যান্য'],
+
+            'father_name_bn' => ['পিতার নাম (বাংলা)', 'text', true, ''],
+            'father_name_en' => ['পিতার নাম (ইংরেজি)', 'text', true, ''],
+            'father_nationality_bn' => ['পিতার জাতীয়তা (বাংলা)', 'text', false, 'বাংলাদেশী'],
+            'father_nationality_en' => ['পিতার জাতীয়তা (ইংরেজি)', 'text', false, 'Bangladeshi'],
+
+            'mother_name_bn' => ['মাতার নাম (বাংলা)', 'text', true, ''],
+            'mother_name_en' => ['মাতার নাম (ইংরেজি)', 'text', true, ''],
+            'mother_nationality_bn' => ['মাতার জাতীয়তা (বাংলা)', 'text', false, 'বাংলাদেশী'],
+            'mother_nationality_en' => ['মাতার জাতীয়তা (ইংরেজি)', 'text', false, 'Bangladeshi'],
+
+            'office_name_bn' => ['অফিসের নাম (বাংলা)', 'text', false, 'ইউনিয়ন পরিষদ'],
+            'office_name_en' => ['অফিসের নাম (ইংরেজি)', 'text', false, 'Union Parishad'],
+            'union_office_bn' => ['ইউনিয়ন অফিস (বাংলা)', 'text', false, ''],
+            'union_office_en' => ['ইউনিয়ন অফিস (ইংরেজি)', 'text', false, ''],
+            'upazila_office_bn' => ['উপজেলা অফিস (বাংলা)', 'text', false, ''],
+            'upazila_office_en' => ['উপজেলা অফিস (ইংরেজি)', 'text', false, ''],
+            'district_office_bn' => ['জেলা অফিস (বাংলা)', 'text', false, ''],
+            'district_office_en' => ['জেলা অফিস (ইংরেজি)', 'text', false, ''],
+
+            'permanent_address_bn' => ['স্থায়ী ঠিকানা (বাংলা)', 'textarea', false, 'গ্রাম/মহল্লা, ডাকঘর, উপজেলা'],
+            'permanent_address_en' => ['স্থায়ী ঠিকানা (ইংরেজি)', 'textarea', false, 'Village/Area, Post Office, Upazila'],
+            'village' => ['গ্রাম', 'text', true, ''],
+            'post_office' => ['ডাকঘর', 'text', true, ''],
+            'ward_number' => ['ওয়ার্ড নং', 'text', false, ''],
+            'upazila' => ['উপজেলা', 'text', true, ''],
+            'country_bn' => ['দেশ (বাংলা)', 'text', false, 'বাংলাদেশ'],
+            'country_en' => ['দেশ (ইংরেজি)', 'text', false, 'Bangladesh'],
+            'district_bn' => ['জেলা (বাংলা)', 'text', true, ''],
+            'district_en' => ['জেলা (ইংরেজি)', 'text', true, ''],
+        ];
+
+        $fields = [];
+        foreach ($definitions as $name => [$label, $type, $required, $placeholder]) {
+            $fields[] = new \App\ServiceProvider\ServiceField($name, $label, $type, $required, $placeholder);
+        }
+
+        return $fields;
+    }
 
     private const DAY_WORDS = [
         1 => 'First', 2 => 'Second', 3 => 'Third', 4 => 'Fourth', 5 => 'Fifth',
@@ -111,6 +234,88 @@ final class BirthCertificateData
         2 => 'Twenty', 3 => 'Thirty', 4 => 'Forty', 5 => 'Fifty',
         6 => 'Sixty', 7 => 'Seventy', 8 => 'Eighty', 9 => 'Ninety',
     ];
+
+    /**
+     * Form values: the BDRIS record first, then whatever the customer typed.
+     *
+     * The two address fields are deliberately blank on the first render even
+     * though the parsed location could fill them: the address is the part the
+     * customer must enter, and a plausible-looking prefilled address is the
+     * easiest way to issue a certificate with somebody else's address on it.
+     *
+     * @param array<string, string> $record parsed BDRIS fields
+     * @param array<string, string> $posted values from a rejected submission
+     * @return array<string, string>
+     */
+    public static function prefill(array $record, array $posted = []): array
+    {
+        $values = self::fromBdris($record);
+
+        foreach (self::formFields() as $field) {
+            $values[$field->name] = trim((string) ($values[$field->name] ?? ''));
+        }
+
+        if ($posted === []) {
+            $values['permanent_address_bn'] = '';
+            $values['permanent_address_en'] = '';
+
+            // The issuing office is knowable from the record even though the
+            // portal returns it only as part of the location line. Filling it
+            // here saves the customer from retyping what BDRIS just said.
+            $unionEn = trim((string) ($values['union_office_en'] ?? ''));
+            $unionBn = trim((string) ($values['union_office_bn'] ?? ''));
+            $values['office_name_en'] = $unionEn !== '' ? $unionEn . ' Union Parishad' : 'Union Parishad';
+            $values['office_name_bn'] = $unionBn !== '' ? $unionBn . ' ইউনিয়ন পরিষদ' : 'ইউনিয়ন পরিষদ';
+        } else {
+            foreach (self::formFields() as $field) {
+                $values[$field->name] = trim((string) ($posted[$field->name] ?? ''));
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Fill the printed address lines from the structured parts.
+     *
+     * The certificate prints one Bangla and one English line, so the same
+     * parts feed both; a person who typed a full line keeps it. This exists
+     * because the form asks for the address the way a local office writes it:
+     * village, post office, ward, upazila, district.
+     *
+     * @param array<string, string> $values
+     * @return array<string, string>
+     */
+    public static function withComposedAddress(array $values): array
+    {
+        $part = static fn (string $key): string => trim((string) ($values[$key] ?? ''));
+        $ward = $part('ward_number');
+
+        $bn = array_values(array_filter([
+            $part('village'),
+            $part('post_office'),
+            $ward !== '' ? 'ওয়ার্ড নং ' . $ward : '',
+            $part('upazila'),
+            $part('district_bn'),
+        ], static fn (string $item): bool => $item !== ''));
+
+        $en = array_values(array_filter([
+            $part('village'),
+            $part('post_office'),
+            $ward !== '' ? 'Ward No ' . $ward : '',
+            $part('upazila'),
+            $part('district_en'),
+        ], static fn (string $item): bool => $item !== ''));
+
+        if ($part('permanent_address_bn') === '' && $bn !== []) {
+            $values['permanent_address_bn'] = implode(', ', $bn);
+        }
+        if ($part('permanent_address_en') === '' && $en !== []) {
+            $values['permanent_address_en'] = implode(', ', $en);
+        }
+
+        return $values;
+    }
 
     /**
      * Validate the raw answers and return one message per bad field.
@@ -213,10 +418,23 @@ final class BirthCertificateData
             'permanent_address_en' => self::text($input, 'permanent_address_en'),
         ];
 
-        $values['verify_key'] = self::text($input, 'verify_key')
-            ?: strtoupper(substr(hash('sha256', $registrationNumber . $birthDate), 0, 12));
+        // Verify code and link travel together: the code is printed under the
+        // QR, the link is what the QR encodes. When neither was supplied, one
+        // entry from the ported list is picked by the registration number, so
+        // the same certificate always verifies against the same office.
+        $verifyKey = self::text($input, 'verify_key');
+        $verifyLink = self::text($input, 'verify_link');
+        if ($verifyKey === '' && $verifyLink === '') {
+            $entry = self::VERIFY_CODES[abs(crc32($registrationNumber)) % count(self::VERIFY_CODES)];
+            $verifyKey = $entry['label'];
+            $verifyLink = $entry['url'];
+        }
+        $values['verify_key'] = $verifyKey !== ''
+            ? $verifyKey
+            : strtoupper(substr(hash('sha256', $registrationNumber . $birthDate), 0, 12));
+        $values['verify_link'] = $verifyLink;
         $values['qr_payload'] = self::text($input, 'qr_payload')
-            ?: 'BDRIS-BIRTH|' . $registrationNumber . '|' . $birthDate . '|' . $nameEn;
+            ?: ($verifyLink !== '' ? $verifyLink : 'BDRIS-BIRTH|' . $registrationNumber . '|' . $birthDate . '|' . $nameEn);
 
         return $values;
     }
@@ -263,6 +481,7 @@ final class BirthCertificateData
             'upazila_office_en' => $upazilaEn,
             'union_office_bn' => $unionBn,
             'union_office_en' => $unionEn,
+            'upazila' => $upazilaEn,
             'permanent_address_bn' => $addressBn,
             'permanent_address_en' => $addressEn,
         ];
