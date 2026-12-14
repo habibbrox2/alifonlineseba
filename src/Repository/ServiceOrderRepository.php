@@ -712,10 +712,35 @@ final class ServiceOrderRepository
     /** Filter a user's orders by service-category slug (order-type chip). */
     public function forUserByCategory(int $userId, int $page, int $perPage, string $categorySlug): array
     {
-        $where = '{{%service_order}}.[[user_id]] = :uid AND {{%service_category}}.[[slug]] = :slug';
+        $offset = max(0, ($page - 1) * $perPage);
         $params = [':uid' => $userId, ':slug' => $categorySlug];
 
-        return $this->pagedJoin($where, $params, $page, $perPage);
+        $total = (int) $this->db
+            ->createCommand(
+                'SELECT COUNT(*) FROM {{%service_order}}'
+                . ' JOIN {{%service}} ON {{%service}}.[[id]] = {{%service_order}}.[[service_id]]'
+                . ' JOIN {{%service_category}} ON {{%service_category}}.[[id]] = {{%service}}.[[category_id]]'
+                . ' WHERE {{%service_order}}.[[user_id]] = :uid AND {{%service_category}}.[[slug]] = :slug',
+            )
+            ->bindValues($params)
+            ->queryScalar();
+
+        $rows = $this->db
+            ->createCommand(
+                'SELECT {{%service_order}}.*, {{%service}}.[[name]] AS service_name,'
+                . ' {{%user}}.[[username]], {{%user}}.[[phone]]'
+                . ' FROM {{%service_order}}'
+                . ' JOIN {{%service}} ON {{%service}}.[[id]] = {{%service_order}}.[[service_id]]'
+                . ' JOIN {{%service_category}} ON {{%service_category}}.[[id]] = {{%service}}.[[category_id]]'
+                . ' LEFT JOIN {{%user}} ON {{%user}}.[[id]] = {{%service_order}}.[[user_id]]'
+                . ' WHERE {{%service_order}}.[[user_id]] = :uid AND {{%service_category}}.[[slug]] = :slug'
+                . ' ORDER BY {{%service_order}}.[[id]] DESC'
+                . " LIMIT {$perPage} OFFSET {$offset}",
+            )
+            ->bindValues($params)
+            ->queryAll();
+
+        return ['rows' => $rows, 'total' => $total];
     }
 
     /** The user's orders of ONE service (the per-service table under the order form). */
