@@ -26,7 +26,7 @@ final class AdminOrderBdrisLinkTest extends \Codeception\Test\Unit
         $link = AdminOrderAction::bdrisLink(
             ['id' => 42],
             ['input' => ['nid_number' => '2000-261147-11272-04', 'date_of_birth' => '2001-10-23']],
-            ['slug' => 'birth-certificate-clone'],
+            ['slug' => 'birth-certificate'],
         );
 
         parse_str((string) parse_url((string) $link, PHP_URL_QUERY), $query);
@@ -47,7 +47,7 @@ final class AdminOrderBdrisLinkTest extends \Codeception\Test\Unit
         $link = AdminOrderAction::bdrisLink(
             ['id' => 7],
             ['input' => []],
-            ['slug' => 'birth-certificate-clone'],
+            ['slug' => 'birth-certificate'],
         );
 
         parse_str((string) parse_url((string) $link, PHP_URL_QUERY), $query);
