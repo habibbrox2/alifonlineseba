@@ -25,9 +25,30 @@ final class M261216000000_AddBirthCertificateServices implements RevertibleMigra
     {
         $now = date('Y-m-d H:i:s');
 
+        $categoryId = (int) (new \Yiisoft\Db\Query\Query($b->getDb()))
+            ->select('id')
+            ->from('{{%service_category}}')
+            ->where(['slug' => 'birth-registration'])
+            ->limit(1)
+            ->scalar();
+
+        if ($categoryId <= 0) {
+            $categoryId = (int) (new \Yiisoft\Db\Query\Query($b->getDb()))
+                ->select('id')
+                ->from('{{%service_category}}')
+                ->orderBy(['id' => SORT_ASC])
+                ->limit(1)
+                ->scalar();
+        }
+
+        // Fresh DB before seed: categories do not exist yet; seed creates this service.
+        if ($categoryId <= 0) {
+            return;
+        }
+
         // Insert birth certificate copy service (manual data entry).
         $b->upsert('{{%service}}', [
-            'category_id' => 7,
+            'category_id' => $categoryId,
             'name' => 'জন্ম নিবন্ধন সনদ কপি',
             'slug' => 'birth-certificate-copy',
             'description' => 'জন্ম নিবন্ধন সনদের কপি তৈরি করুন। সব তথ্য ম্যানুয়ালি দিয়ে PDF ডাউনলোড করুন।',
