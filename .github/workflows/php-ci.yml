@@ -1,0 +1,119 @@
+﻿name: PHP CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'android-admin/**'
+      - 'twa/**'
+      - 'docs/**'
+      - '**/*.md'
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'android-admin/**'
+      - 'twa/**'
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: php-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php-syntax:
+    name: php-syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: PHP syntax check
+        run: |
+          set -euo pipefail
+          files=$(git ls-files '*.php')
+          echo "Checking $(echo "$files" | wc -l) PHP files"
+          for f in $files; do
+            php -l "$f" >/dev/null
+          done
+
+  unit-tests:
+    name: unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: al_seba_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      APP_ENV: test
+      APP_DEBUG: 'false'
+      APP_URL: ''
+      DB_DSN: 'mysql:host=127.0.0.1;port=3306;dbname=al_seba_test;charset=utf8mb4'
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, openssl, curl, gd, zip, intl, fileinfo, xml
+          coverage: none
+          tools: composer:v2
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Install front-end dependencies
+        run: npm ci
+
+      - name: Build assets
+        run: npm run build
+
+      - name: Generate throwaway keys
+        run: |
+          php scripts/generate-vapid-keys.php mailto:ci@example.com | grep -E '^VAPID_' >> "$GITHUB_ENV"
+          echo "APP_KEY=$(php -r 'echo base64_encode(random_bytes(32));')" >> "$GITHUB_ENV"
+
+      - name: Migrate the database
+        run: php yii migrate:up --no-interaction
+
+      - name: Seed the catalogue and accounts
+        run: php yii app:seed
+
+      - name: Create accounts the tests expect
+        run: |
+          php yii app:super-admin --username=superadmin --password='Admin1234!' --phone=01700000001 --email=superadmin@example.test
+          php yii app:staff --role=staff --username=staff1 --password='Staff1234!' --phone=01700000002 --email=staff1@example.test
+
+      - name: Run Unit and Console suites
+        run: vendor/bin/codecept run Unit,Console --no-colors

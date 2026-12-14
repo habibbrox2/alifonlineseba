@@ -291,7 +291,7 @@ final class SeedCommand extends Command
             }
         }
 
-        $legacyServices = ['tin-certificate', 'nid-copy', 'instant-nid-server-copy', 'voter-search', 'birth-certificate-copy', 'demo-digital-pack'];
+        $legacyServices = ['tin-certificate', 'nid-copy', 'instant-nid-server-copy', 'voter-search', 'demo-digital-pack'];
         foreach ($legacyServices as $slug) {
             $service = $this->services->findServiceBySlug($slug);
             if ($service !== null) {
