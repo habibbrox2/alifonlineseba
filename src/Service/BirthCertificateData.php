@@ -66,6 +66,9 @@ final class BirthCertificateData
      * validates the same set before it renders a certificate.
      */
     public const REQUIRED = [
+        'registration_number' => 'নিবন্ধন নম্বর',
+        'date_of_registration' => 'নিবন্ধনের তারিখ',
+        'date_of_issuance' => 'ইস্যুর তারিখ',
         'name_bn' => 'নাম (বাংলা)',
         'name_en' => 'নাম (ইংরেজি)',
         'sex' => 'লিঙ্গ',

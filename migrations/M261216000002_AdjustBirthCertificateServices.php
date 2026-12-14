@@ -34,8 +34,14 @@ final class M261216000002_AdjustBirthCertificateServices implements RevertibleMi
         if ($exists === 0) {
             $b->update(
                 '{{%service}}',
-                ['slug' => 'birth-certificate', 'updated_at' => $now],
+                ['slug' => 'birth-certificate', 'name' => 'জন্মনিবন্ধন প্রতিলিপি', 'updated_at' => $now],
                 ['slug' => 'birth-certificate-clone'],
+            );
+        } else {
+            $b->update(
+                '{{%service}}',
+                ['name' => 'জন্মনিবন্ধন প্রতিলিপি', 'updated_at' => $now],
+                ['slug' => 'birth-certificate'],
             );
         }
     }

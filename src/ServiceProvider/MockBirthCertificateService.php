@@ -58,8 +58,8 @@ final class MockBirthCertificateService implements ServiceProviderInterface
                 '১৭ ডিজিট',
                 'খালি রাখলে সনদের তথ্য থেকে একটি ১৭ ডিজিট নম্বর তৈরি হবে।',
             ),
-            new ServiceField('date_of_registration', 'নিবন্ধনের তারিখ (ঐচ্ছিক)', 'date', false),
-            new ServiceField('date_of_issuance', 'ইস্যুর তারিখ (ঐচ্ছিক)', 'date', false),
+            new ServiceField('date_of_registration', 'নিবন্ধনের তারিখ', 'date', true),
+            new ServiceField('date_of_issuance', 'ইস্যুর তারিখ', 'date', true),
         ];
     }
 
