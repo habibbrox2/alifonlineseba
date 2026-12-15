@@ -23,7 +23,8 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
     private const COMPLETE = [
         'name_bn' => 'মোছাঃ সুমাইয়া আক্তার',
         'name_en' => 'Sumaiya Akter',
-        'sex' => 'নারী',
+        'sex_bn' => 'নারী',
+        'sex_en' => 'Female',
         'birth_date' => '2001-10-23',
         'father_name_bn' => 'মোঃ আব্দুল করিম',
         'father_name_en' => 'Abdul Karim',
@@ -145,9 +146,27 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
         assertSame('2001-10-23', $mapped['birth_date']);
         assertSame('Dhaka', $mapped['district_en']);
         assertSame('Birulia, Savar, Dhaka, Bangladesh', $mapped['permanent_address_en']);
+        assertSame('Female', $mapped['sex_en']);
+        assertSame('নারী', $mapped['sex'], 'The single printed value is the Bangla spelling.');
 
         $normalised = BirthCertificateData::normalise($mapped);
         assertSame('Twenty Third of October Two Thousand One', $normalised['birth_date_words_en']);
+        assertSame('নারী', $normalised['sex_bn'], 'The portal word is mapped to Bangla for the printed certificate.');
+        assertSame('নারী', $normalised['sex']);
+    }
+
+    public function testSexSpellingsDriveEachOther(): void
+    {
+        $fromEnglish = BirthCertificateData::normalise(['sex_en' => 'Male']);
+        assertSame('পুরুষ', $fromEnglish['sex_bn']);
+        assertSame('পুরুষ', $fromEnglish['sex']);
+
+        $fromBangla = BirthCertificateData::normalise(['sex_bn' => 'নারী']);
+        assertSame('Female', $fromBangla['sex_en']);
+
+        $legacy = BirthCertificateData::normalise(['sex' => 'Female']);
+        assertSame('নারী', $legacy['sex_bn']);
+        assertSame('Female', $legacy['sex_en']);
     }
 
     public function testTheAddressIsComposedFromItsParts(): void
@@ -191,13 +210,14 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
      * village/post-office/upazila/district parts instead of being typed.
      * Parent nationality is likewise collected in English only. Office and
      * birthplace Bangla spellings are likewise not collected; the
-     * certificate defaults or reuses them at normalise time.
+     * certificate defaults or reuses them at normalise time. Sex is
+     * collected as a Bangla/English pair; either spelling drives the other.
      *
      * @var string[]
      */
     private const SOURCE_FORM_FIELDS = [
         'registration_number', 'date_of_registration', 'date_of_issuance',
-        'name_bn', 'name_en', 'birth_date', 'sex',
+        'name_bn', 'name_en', 'birth_date', 'sex_bn', 'sex_en',
         'father_name_bn', 'father_name_en', 'father_nationality_en',
         'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
         'district_office_en', 'upazila_office_en',

@@ -30,6 +30,8 @@ final class BirthCertificateData
         'date_of_issuance',
         'name_bn',
         'name_en',
+        'sex_bn',
+        'sex_en',
         'sex',
         'birth_date',
         'birth_date_words_en',
@@ -105,7 +107,7 @@ final class BirthCertificateData
     public const REQUIRED = [
         'name_bn' => 'নাম (বাংলা)',
         'name_en' => 'নাম (ইংরেজি)',
-        'sex' => 'লিঙ্গ',
+        'sex_bn' => 'লিঙ্গ (বাংলা)',
         'birth_date' => 'জন্ম তারিখ',
         'father_name_bn' => 'পিতার নাম (বাংলা)',
         'father_name_en' => 'পিতার নাম (ইংরেজি)',
@@ -134,7 +136,7 @@ final class BirthCertificateData
      */
     public const FORM_GROUPS = [
         'নিবন্ধন তথ্য' => ['registration_number', 'date_of_registration', 'date_of_issuance', 'verify_key', 'verify_link'],
-        'ব্যক্তিগত তথ্য' => ['name_bn', 'name_en', 'birth_date', 'sex'],
+        'ব্যক্তিগত তথ্য' => ['name_bn', 'name_en', 'birth_date', 'sex_bn', 'sex_en'],
         'পিতা ও মাতার তথ্য' => [
             'father_name_bn', 'father_name_en', 'father_nationality_en',
             'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
@@ -171,7 +173,8 @@ final class BirthCertificateData
             'name_bn' => ['নাম (বাংলা)', 'text', true, ''],
             'name_en' => ['নাম (ইংরেজি)', 'text', true, ''],
             'birth_date' => ['জন্ম তারিখ', 'date', true, ''],
-            'sex' => ['লিঙ্গ', 'text', true, 'পুরুষ / নারী / অন্যান্য'],
+            'sex_bn' => ['লিঙ্গ (বাংলা)', 'text', true, 'পুরুষ / নারী / অন্যান্য'],
+            'sex_en' => ['লিঙ্গ (ইংরেজি)', 'text', false, 'Male / Female / Other'],
 
             'father_name_bn' => ['পিতার নাম (বাংলা)', 'text', true, ''],
             'father_name_en' => ['পিতার নাম (ইংরেজি)', 'text', true, ''],
@@ -323,6 +326,10 @@ final class BirthCertificateData
      */
     public static function validate(array $input): array
     {
+        // Derive the sex pair first so either spelling (or the legacy
+        // single `sex`) satisfies the Bangla required check.
+        $input = array_merge($input, self::sexPair($input));
+
         $errors = [];
 
         foreach (self::REQUIRED as $field => $label) {
@@ -344,8 +351,10 @@ final class BirthCertificateData
             }
         }
 
-        if (mb_strlen(self::text($input, 'sex')) > 40) {
-            $errors['sex'] = 'সর্বোচ্চ ৪০ অক্ষর লেখা যাবে।';
+        foreach (['sex_bn', 'sex_en'] as $field) {
+            if (mb_strlen(self::text($input, $field)) > 40) {
+                $errors[$field] = 'সর্বোচ্চ ৪০ অক্ষর লেখা যাবে।';
+            }
         }
 
         return $errors;
@@ -383,6 +392,14 @@ final class BirthCertificateData
         $officeEn = self::text($input, 'office_name_en')
             ?: ($unionEn !== '' ? $unionEn . ' Union Parishad' : 'Union Parishad');
 
+        // Sex travels as a Bangla/English pair; whichever spelling arrived
+        // (the pair, or the legacy single `sex`) drives the other, so the
+        // printed certificate never shows the portal's English word where
+        // the Bangla one belongs.
+        $sexPair = self::sexPair($input);
+        $sexBn = $sexPair['sex_bn'];
+        $sexEn = $sexPair['sex_en'];
+
         $nameEn = self::text($input, 'name_en');
         $values = [
             'registration_number' => $registrationNumber,
@@ -390,7 +407,9 @@ final class BirthCertificateData
             'date_of_issuance' => ServiceDate::canonical(self::text($input, 'date_of_issuance')) ?? date('Y-m-d'),
             'name_bn' => self::text($input, 'name_bn'),
             'name_en' => $nameEn,
-            'sex' => self::text($input, 'sex'),
+            'sex_bn' => $sexBn,
+            'sex_en' => $sexEn,
+            'sex' => $sexBn,
             'birth_date' => $birthDate,
             'birth_date_words_en' => self::englishDateWords($birthDate),
             'father_name_bn' => self::text($input, 'father_name_bn'),
@@ -458,6 +477,9 @@ final class BirthCertificateData
         $unionEn = $text('union_en');
         $unionBn = $text('union_bn') ?: $unionEn;
         $upazilaEn = $text('upazila_en');
+        // The portal spells sex in English; derive the Bangla twin here
+        // (the parser already supplies it — this covers older records).
+        $sexBn = $text('sex_bn') !== '' ? $text('sex_bn') : self::sexBn($text('sex_en'));
 
         $addressEn = implode(', ', array_filter([$unionEn, $upazilaEn, $districtEn, 'Bangladesh']));
         $addressBn = implode(', ', array_filter([$unionBn, $upazilaEn, $districtBn, 'বাংলাদেশ']));
@@ -468,7 +490,9 @@ final class BirthCertificateData
             'date_of_issuance' => $text('issuance_date'),
             'name_bn' => $text('name_bn'),
             'name_en' => $text('name_en'),
-            'sex' => $text('sex_en'),
+            'sex_bn' => $sexBn,
+            'sex_en' => $text('sex_en'),
+            'sex' => $sexBn !== '' ? $sexBn : $text('sex_en'),
             'birth_date' => $text('birth_date'),
             'father_name_bn' => $text('father_name_bn'),
             'father_name_en' => $text('father_name_en'),
@@ -550,6 +574,59 @@ final class BirthCertificateData
         $ones = $number % 10;
 
         return self::TENS_WORDS[$tens] . ($ones > 0 ? ' ' . self::SMALL_WORDS[$ones] : '');
+    }
+
+    /**
+     * The Bangla/English sex pair as answered, whichever spelling arrived.
+     *
+     * @param array<string, mixed> $input
+     * @return array{sex_bn: string, sex_en: string}
+     */
+    private static function sexPair(array $input): array
+    {
+        $sexBn = self::text($input, 'sex_bn');
+        $sexEn = self::text($input, 'sex_en');
+
+        if ($sexBn === '' && $sexEn === '') {
+            $legacySex = self::text($input, 'sex');
+            if (self::sexEn($legacySex) !== '') {
+                $sexBn = $legacySex;
+            } elseif (self::sexBn($legacySex) !== '') {
+                $sexEn = $legacySex;
+            } else {
+                $sexBn = $legacySex;
+            }
+        }
+        if ($sexBn === '' && $sexEn !== '') {
+            $sexBn = self::sexBn($sexEn);
+        }
+        if ($sexEn === '' && $sexBn !== '') {
+            $sexEn = self::sexEn($sexBn);
+        }
+
+        return ['sex_bn' => $sexBn, 'sex_en' => $sexEn];
+    }
+
+    /** The Bangla spelling of an English sex word, or '' when unknown. */
+    private static function sexBn(string $en): string
+    {
+        return match (strtolower(trim($en))) {
+            'male', 'm' => 'পুরুষ',
+            'female', 'f' => 'নারী',
+            'other' => 'অন্যান্য',
+            default => '',
+        };
+    }
+
+    /** The English spelling of a Bangla sex word, or '' when unknown. */
+    private static function sexEn(string $bn): string
+    {
+        return match (trim($bn)) {
+            'পুরুষ' => 'Male',
+            'নারী', 'মহিলা' => 'Female',
+            'অন্যান্য' => 'Other',
+            default => '',
+        };
     }
 
     /** A scalar answer as trimmed text; arrays and null are "not answered". */
