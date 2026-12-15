@@ -185,14 +185,20 @@ final class BirthCertificateData
             'father_name_bn', 'father_name_en', 'father_nationality_en',
             'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
         ],
-        'জন্মস্থান তথ্য' => ['district_en', 'country_en'],
+        'জন্মস্থান তথ্য' => ['country_en'],
         'অফিস তথ্য' => [
             'office_name_en', 'union_office_en',
             'upazila_office_en', 'district_office_en',
         ],
+        // Bangla and English spellings sit side by side, one pair per row;
+        // the ward number closes the section on a row of its own. The
+        // district pair lives here (not under birthplace) because these
+        // slots are also what the composed address lines print; the
+        // birthplace lines read the same values.
         'ঠিকানা' => [
             'village_bn', 'village_en', 'post_office_bn', 'post_office_en',
-            'ward_number', 'upazila_bn', 'upazila_en', 'district_bn',
+            'upazila_bn', 'upazila_en', 'district_bn', 'district_en',
+            'ward_number',
         ],
     ];
 
@@ -211,37 +217,37 @@ final class BirthCertificateData
             'registration_number' => ['নিবন্ধন নম্বর', 'text', true, '১৭ ডিজিট'],
             'date_of_registration' => ['নিবন্ধনের তারিখ', 'date', false, ''],
             'date_of_issuance' => ['ইস্যুর তারিখ', 'date', false, ''],
-            'verify_key' => ['ভেরিফাই কী', 'text', false, ''],
+            'verify_key' => ['ভেরিফাই কী', 'text', false, 'A1B2C3D4E5F6'],
             'verify_link' => ['ভেরিফাই লিংক', 'text', false, 'https://…'],
 
-            'name_bn' => ['নাম (বাংলা)', 'text', true, ''],
-            'name_en' => ['নাম (ইংরেজি)', 'text', true, ''],
+            'name_bn' => ['নাম (বাংলা)', 'text', true, 'সুমাইয়া'],
+            'name_en' => ['নাম (ইংরেজি)', 'text', true, 'Sumaiya'],
             'birth_date' => ['জন্ম তারিখ', 'date', true, ''],
             'sex' => ['লিঙ্গ', 'text', true, 'পুরুষ / নারী / অন্যান্য'],
 
-            'father_name_bn' => ['পিতার নাম (বাংলা)', 'text', true, ''],
-            'father_name_en' => ['পিতার নাম (ইংরেজি)', 'text', true, ''],
+            'father_name_bn' => ['পিতার নাম (বাংলা)', 'text', true, 'আব্দুল করিম'],
+            'father_name_en' => ['পিতার নাম (ইংরেজি)', 'text', true, 'Abdul Karim'],
             'father_nationality_en' => ['পিতার জাতীয়তা (ইংরেজি)', 'text', false, 'Bangladeshi'],
 
-            'mother_name_bn' => ['মাতার নাম (বাংলা)', 'text', true, ''],
-            'mother_name_en' => ['মাতার নাম (ইংরেজি)', 'text', true, ''],
+            'mother_name_bn' => ['মাতার নাম (বাংলা)', 'text', true, 'আমেনা বেগম'],
+            'mother_name_en' => ['মাতার নাম (ইংরেজি)', 'text', true, 'Amena Begum'],
             'mother_nationality_en' => ['মাতার জাতীয়তা (ইংরেজি)', 'text', false, 'Bangladeshi'],
 
             'office_name_en' => ['অফিসের নাম (ইংরেজি)', 'text', false, 'Union Parishad'],
-            'union_office_en' => ['ইউনিয়ন অফিস (ইংরেজি)', 'text', false, ''],
-            'upazila_office_en' => ['উপজেলা অফিস (ইংরেজি)', 'text', false, ''],
-            'district_office_en' => ['জেলা অফিস (ইংরেজি)', 'text', false, ''],
+            'union_office_en' => ['ইউনিয়ন অফিস (ইংরেজি)', 'text', false, 'Birulia Union Parishad'],
+            'upazila_office_en' => ['উপজেলা অফিস (ইংরেজি)', 'text', false, 'Savar Upazila Parishad'],
+            'district_office_en' => ['জেলা অফিস (ইংরেজি)', 'text', false, 'Dhaka District Parishad'],
 
-            'village_bn' => ['গ্রাম (বাংলা)', 'text', true, ''],
-            'village_en' => ['গ্রাম (ইংরেজি)', 'text', true, ''],
-            'post_office_bn' => ['ডাকঘর (বাংলা)', 'text', true, ''],
-            'post_office_en' => ['ডাকঘর (ইংরেজি)', 'text', true, ''],
-            'ward_number' => ['ওয়ার্ড নং', 'text', false, ''],
-            'upazila_bn' => ['উপজেলা (বাংলা)', 'text', true, ''],
-            'upazila_en' => ['উপজেলা (ইংরেজি)', 'text', true, ''],
+            'village_bn' => ['গ্রাম (বাংলা)', 'text', true, 'বিরুলিয়া'],
+            'village_en' => ['গ্রাম (ইংরেজি)', 'text', true, 'Birulia'],
+            'post_office_bn' => ['ডাকঘর (বাংলা)', 'text', true, 'সাভার'],
+            'post_office_en' => ['ডাকঘর (ইংরেজি)', 'text', true, 'Savar'],
+            'ward_number' => ['ওয়ার্ড নং', 'text', false, '৫'],
+            'upazila_bn' => ['উপজেলা (বাংলা)', 'text', true, 'সাভার'],
+            'upazila_en' => ['উপজেলা (ইংরেজি)', 'text', true, 'Savar'],
             'country_en' => ['দেশ (ইংরেজি)', 'text', false, 'Bangladesh'],
-            'district_bn' => ['জেলা (বাংলা)', 'text', true, ''],
-            'district_en' => ['জেলা (ইংরেজি)', 'text', true, ''],
+            'district_bn' => ['জেলা (বাংলা)', 'text', true, 'ঢাকা'],
+            'district_en' => ['জেলা (ইংরেজি)', 'text', true, 'Dhaka'],
         ];
 
         $fields = [];
