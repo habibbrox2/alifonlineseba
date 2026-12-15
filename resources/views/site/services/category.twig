@@ -142,7 +142,7 @@
         মোট {{ services|length }}টি সার্ভিস
     </p>
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" id="services-grid" data-services-grid>
+    <div class="grid scroll-mt-44 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" id="services-grid" data-services-grid>
         {% for service in services %}
             {% include 'components/service-card.twig' with { service: service, variant: 'catalog' } %}
         {% endfor %}
@@ -158,6 +158,10 @@
             {{ icon('rotate-ccw', 'w-4 h-4') }} ফিল্টার মুছুন
         </button>
     </div>
+
+    {# Populated by services-catalog.js when the filtered set spans more than
+       one page; without JS every card simply stays visible. #}
+    <nav id="services-pager" data-services-pager class="mt-6 hidden flex-wrap items-center justify-center gap-2" aria-label="পৃষ্ঠা নম্বর"></nav>
 
     <script type="module" src="/assets/js/services-catalog.js"></script>
 {% endif %}
