@@ -292,6 +292,12 @@ final class BdrisClient
                 $fields['birth_date'] = self::isoDate($rows[4][0] ?? '');
                 $fields['registration_number'] = preg_replace('/\D/', '', (string) ($rows[4][1] ?? '')) ?? '';
                 $fields['sex_en'] = trim((string) ($rows[4][2] ?? ''));
+                $fields['sex_bn'] = match (strtolower($fields['sex_en'])) {
+                    'male' => 'পুরুষ',
+                    'female' => 'নারী',
+                    'other' => 'অন্যান্য',
+                    default => '',
+                };
             }
         }
 
