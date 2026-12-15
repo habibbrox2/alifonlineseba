@@ -41,7 +41,7 @@
         <input id="{{ id }}" type="text" name="{{ name }}" value="{{ value|default('') }}"
                class="form-input date-field-input" data-date-input
                inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false"
-               placeholder="06-10-2026" maxlength="10" pattern="[0-9]{2}[-/][0-9]{2}[-/][0-9]{4}"
+               placeholder="06-10-2026" maxlength="10" pattern="[0-9]{1,2}[-/][0-9]{1,2}[-/][0-9]{4}"
                aria-describedby="{{ id }}-hint"
                {% if required|default(false) %}required{% endif %}>
     </div>
