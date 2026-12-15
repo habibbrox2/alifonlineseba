@@ -23,7 +23,7 @@
 
 ## ২. BDRIS অপারেটর লুকআপ
 
-- **ক্লায়েন্ট:** `src/Service/BdrisClient.php` — everify.bdris.gov.bd থেকে টোকেন + ক্যাপচা এনে, একই সেশন কুকিতে UBRN ও জন্মতারিখ পোস্ট করে, তারপর টেবিল পেজ পার্স করে। মৃত্যু নিবন্ধনের জন্যও একই প্যাটার্নে UDRN ক্যাপচা/লুকআপ/পার্স আছে (`initDeathCaptcha`/`fetchDeath`/`parseDeathHtml`); গ্রাহক ফ্লো এখনো যুক্ত হয়নি।
+- **ক্লায়েন্ট:** `src/Service/BdrisClient.php` — everify.bdris.gov.bd থেকে টোকেন + ক্যাপচা এনে, একই সেশন কুকিতে UBRN ও জন্মতারিখ পোস্ট করে, তারপর টেবিল পেজ পার্স করে। মৃত্যু নিবন্ধনের জন্যও একই প্যাটার্নে UDRN ক্যাপচা/লুকআপ/পার্স আছে (`initDeathCaptcha`/`fetchDeath`/`parseDeathHtml`); গ্রাহক ফ্লো এখনো যুক্ত হয়নি। ext-curl অনুপস্থিত হোস্টে একই cookie jar দিয়ে PHP streams fallback ব্যবহার করে।
 - **পেজ:** `src/Web/Admin/AdminBdrisAction.php` + `resources/views/site/admin/bdris.twig`, রুট `GET|POST /admin/bdris`।
 - **কেন অপারেটর:** পোর্টালের সার্চ ক্যাপচা-সুরক্ষিত। ক্যাপচা একজন মানুষকে পড়তে হয়, তাই এটি কখনোই স্বয়ংক্রিয় customer provider নয়।
 - **প্রবাহ:** পেজ খোলা → ক্যাপচা দেখানো → অপারেটর UBRN/জন্মতারিখ/ক্যাপচা দিয়ে সাবমিট → পার্স করা রেকর্ড সেশনে রাখা → চাইলে সনদ PDF ডাউনলোড।
