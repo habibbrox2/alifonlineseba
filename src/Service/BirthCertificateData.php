@@ -104,6 +104,42 @@ final class BirthCertificateData
     ];
 
     /**
+     * The 64 districts this certificate can name, English and Bangla in
+     * index alignment (same district, same position in both lists).
+     * Recognition only: a known district pre-fills the country.
+     *
+     * @var list<string>
+     */
+    private const BD_DISTRICTS_EN = [
+        'Bagerhat', 'Bandarban', 'Barguna', 'Barishal', 'Bhola', 'Bogura', 'Brahmanbaria',
+        'Chandpur', 'Chapainawabganj', 'Chattogram', 'Chuadanga', 'Cox\'s Bazar', 'Cumilla',
+        'Dhaka', 'Dinajpur', 'Faridpur', 'Feni', 'Gaibandha', 'Gazipur', 'Gopalganj',
+        'Habiganj', 'Jamalpur', 'Jashore', 'Jhalokati', 'Jhenaidah', 'Joypurhat',
+        'Khagrachari', 'Khulna', 'Kishoreganj', 'Kurigram', 'Kushtia', 'Lakshmipur',
+        'Lalmonirhat', 'Madaripur', 'Magura', 'Manikganj', 'Meherpur', 'Moulvibazar',
+        'Munshiganj', 'Mymensingh', 'Naogaon', 'Narail', 'Narayanganj', 'Narsingdi',
+        'Natore', 'Netrokona', 'Nilphamari', 'Noakhali', 'Pabna', 'Panchagarh',
+        'Patuakhali', 'Pirojpur', 'Rajbari', 'Rajshahi', 'Rangamati', 'Rangpur',
+        'Satkhira', 'Shariatpur', 'Sherpur', 'Sirajganj', 'Sunamganj', 'Sylhet',
+        'Tangail', 'Thakurgaon',
+    ];
+
+    /** @var list<string> */
+    private const BD_DISTRICTS_BN = [
+        'বাগেরহাট', 'বান্দরবান', 'বরগুনা', 'বরিশাল', 'ভোলা', 'বগুড়া', 'ব্রাহ্মণবাড়িয়া',
+        'চাঁদপুর', 'চাঁপাইনবাবগঞ্জ', 'চট্টগ্রাম', 'চুয়াডাঙ্গা', 'কক্সবাজার', 'কুমিল্লা',
+        'ঢাকা', 'দিনাজপুর', 'ফরিদপুর', 'ফেনী', 'গাইবান্ধা', 'গাজীপুর', 'গোপালগঞ্জ',
+        'হবিগঞ্জ', 'জামালপুর', 'যশোর', 'ঝালকাঠি', 'ঝিনাইদহ', 'জয়পুরহাট',
+        'খাগড়াছড়ি', 'খুলনা', 'কিশোরগঞ্জ', 'কুড়িগ্রাম', 'কুষ্টিয়া', 'লক্ষ্মীপুর',
+        'লালমনিরহাট', 'মাদারীপুর', 'মাগুরা', 'মানিকগঞ্জ', 'মেহেরপুর', 'মৌলভীবাজার',
+        'মুন্সীগঞ্জ', 'ময়মনসিংহ', 'নওগাঁ', 'নড়াইল', 'নারায়ণগঞ্জ', 'নরসিংদী',
+        'নাটোর', 'নেত্রকোনা', 'নীলফামারী', 'নোয়াখালী', 'পাবনা', 'পঞ্চগড়',
+        'পটুয়াখালী', 'পিরোজপুর', 'রাজবাড়ী', 'রাজশাহী', 'রাঙ্গামাটি', 'রংপুর',
+        'সাতক্ষীরা', 'শরীয়তপুর', 'শেরপুর', 'সিরাজগঞ্জ', 'সুনামগঞ্জ', 'সিলেট',
+        'টাঙ্গাইল', 'ঠাকুরগাঁও',
+    ];
+
+    /**
      * Required answers, and the label used in the error.
      *
      * Kept here rather than in the provider because the BDRIS admin form
@@ -120,6 +156,7 @@ final class BirthCertificateData
         'father_name_en' => 'পিতার নাম (ইংরেজি)',
         'mother_name_bn' => 'মাতার নাম (বাংলা)',
         'mother_name_en' => 'মাতার নাম (ইংরেজি)',
+        'district_bn' => 'জেলা (বাংলা)',
         'district_en' => 'জেলা (ইংরেজি)',
         'permanent_address_bn' => 'স্থায়ী ঠিকানা (বাংলা)',
         'permanent_address_en' => 'স্থায়ী ঠিকানা (ইংরেজি)',
@@ -143,7 +180,7 @@ final class BirthCertificateData
      */
     public const FORM_GROUPS = [
         'নিবন্ধন তথ্য' => ['registration_number', 'date_of_registration', 'date_of_issuance', 'verify_key', 'verify_link'],
-        'ব্যক্তিগত তথ্য' => ['name_bn', 'name_en', 'birth_date', 'sex_bn', 'sex_en'],
+        'ব্যক্তিগত তথ্য' => ['name_bn', 'name_en', 'birth_date', 'sex'],
         'পিতা ও মাতার তথ্য' => [
             'father_name_bn', 'father_name_en', 'father_nationality_en',
             'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
@@ -155,7 +192,7 @@ final class BirthCertificateData
         ],
         'ঠিকানা' => [
             'village_bn', 'village_en', 'post_office_bn', 'post_office_en',
-            'ward_number', 'upazila_bn', 'upazila_en',
+            'ward_number', 'upazila_bn', 'upazila_en', 'district_bn',
         ],
     ];
 
@@ -180,8 +217,7 @@ final class BirthCertificateData
             'name_bn' => ['নাম (বাংলা)', 'text', true, ''],
             'name_en' => ['নাম (ইংরেজি)', 'text', true, ''],
             'birth_date' => ['জন্ম তারিখ', 'date', true, ''],
-            'sex_bn' => ['লিঙ্গ (বাংলা)', 'text', true, 'পুরুষ / নারী / অন্যান্য'],
-            'sex_en' => ['লিঙ্গ (ইংরেজি)', 'text', false, 'Male / Female / Other'],
+            'sex' => ['লিঙ্গ', 'text', true, 'পুরুষ / নারী / অন্যান্য'],
 
             'father_name_bn' => ['পিতার নাম (বাংলা)', 'text', true, ''],
             'father_name_en' => ['পিতার নাম (ইংরেজি)', 'text', true, ''],
@@ -204,6 +240,7 @@ final class BirthCertificateData
             'upazila_bn' => ['উপজেলা (বাংলা)', 'text', true, ''],
             'upazila_en' => ['উপজেলা (ইংরেজি)', 'text', true, ''],
             'country_en' => ['দেশ (ইংরেজি)', 'text', false, 'Bangladesh'],
+            'district_bn' => ['জেলা (বাংলা)', 'text', true, ''],
             'district_en' => ['জেলা (ইংরেজি)', 'text', true, ''],
         ];
 
@@ -273,12 +310,29 @@ final class BirthCertificateData
             // here saves the customer from retyping what BDRIS just said.
             $unionEn = trim((string) ($values['union_office_en'] ?? ''));
             $unionBn = trim((string) ($values['union_office_bn'] ?? ''));
-            $values['office_name_en'] = $unionEn !== '' ? $unionEn . ' Union Parishad' : 'Union Parishad';
+            if (trim((string) ($values['office_name_en'] ?? '')) === '') {
+                $values['office_name_en'] = $unionEn !== '' ? $unionEn . ' Union Parishad' : 'Union Parishad';
+            }
             $values['office_name_bn'] = $unionBn !== '' ? $unionBn . ' ইউনিয়ন পরিষদ' : 'ইউনিয়ন পরিষদ';
         } else {
             foreach (self::formFields() as $field) {
                 $values[$field->name] = trim((string) ($posted[$field->name] ?? ''));
             }
+        }
+
+        // One district answer fills every district field (birthplace,
+        // office and address districts are the same place typed thrice).
+        $values = self::withDistrictFilled($values);
+
+        // The upazila office is the upazila above, until changed.
+        if (trim((string) ($values['upazila_office_en'] ?? '')) === ''
+            && trim((string) ($values['upazila_en'] ?? '')) !== '') {
+            $values['upazila_office_en'] = trim((string) $values['upazila_en']);
+        }
+
+        // A recognised Bangladesh district implies the country.
+        if (trim((string) ($values['country_en'] ?? '')) === '' && self::isBangladeshDistrict($values)) {
+            $values['country_en'] = 'Bangladesh';
         }
 
         return $values;
@@ -305,7 +359,7 @@ final class BirthCertificateData
             $part('post_office_bn'),
             $ward !== '' ? 'ওয়ার্ড নং ' . $ward : '',
             $part('upazila_bn'),
-            $part('district_en'),
+            $part('district_bn') !== '' ? $part('district_bn') : $part('district_en'),
         ], static fn (string $item): bool => $item !== ''));
 
         $en = array_values(array_filter([
@@ -334,8 +388,10 @@ final class BirthCertificateData
     public static function validate(array $input): array
     {
         // Derive the sex pair first so either spelling (or the legacy
-        // single `sex`) satisfies the Bangla required check.
+        // single `sex`) satisfies the Bangla required check; likewise one
+        // district answer fills every district slot before it is judged.
         $input = array_merge($input, self::sexPair($input));
+        $input = self::withDistrictFilled($input);
 
         $errors = [];
 
@@ -518,6 +574,7 @@ final class BirthCertificateData
             'upazila_office_en' => $upazilaEn,
             'union_office_bn' => $unionBn,
             'union_office_en' => $unionEn,
+            'office_name_en' => $text('registration_office_en') !== '' ? $text('registration_office_en') : $text('registration_office'),
             'upazila' => $upazilaEn,
             'upazila_bn' => $upazilaEn,
             'upazila_en' => $upazilaEn,
@@ -619,6 +676,53 @@ final class BirthCertificateData
         }
 
         return ['sex_bn' => $sexBn, 'sex_en' => $sexEn];
+    }
+
+    /**
+     * Fill every empty district slot from whichever district answer arrived.
+     *
+     * @param array<string, mixed> $values
+     * @return array<string, mixed>
+     */
+    private static function withDistrictFilled(array $values): array
+    {
+        $known = '';
+        foreach (['district_bn', 'district_en', 'district_office_en'] as $field) {
+            $known = trim((string) ($values[$field] ?? ''));
+            if ($known !== '') {
+                break;
+            }
+        }
+
+        if ($known !== '') {
+            foreach (['district_bn', 'district_en', 'district_office_en'] as $field) {
+                if (trim((string) ($values[$field] ?? '')) === '') {
+                    $values[$field] = $known;
+                }
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * Whether any district slot names a known Bangladesh district.
+     *
+     * @param array<string, mixed> $values
+     */
+    private static function isBangladeshDistrict(array $values): bool
+    {
+        $english = array_map('strtolower', self::BD_DISTRICTS_EN);
+        // Older/alternate spellings of the same districts.
+        $english = array_merge($english, ['barisal', 'bogura', 'chittagong', 'comilla', 'jessore', "cox's bazar", 'coxs bazar']);
+
+        foreach (['district_en', 'district_office_en'] as $field) {
+            if (in_array(strtolower(trim((string) ($values[$field] ?? ''))), $english, true)) {
+                return true;
+            }
+        }
+
+        return in_array(trim((string) ($values['district_bn'] ?? '')), self::BD_DISTRICTS_BN, true);
     }
 
     /** The Bangla spelling of an English sex word, or '' when unknown. */

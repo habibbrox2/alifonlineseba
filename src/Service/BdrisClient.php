@@ -285,6 +285,7 @@ final class BdrisClient
             if (isset($rows[2])) {
                 $fields['registration_date'] = self::isoDate($rows[2][0] ?? '');
                 $fields['registration_office'] = trim((string) ($rows[2][1] ?? ''));
+                $fields['registration_office_en'] = $fields['registration_office'];
                 $fields['issuance_date'] = self::isoDate($rows[2][2] ?? '');
             }
 

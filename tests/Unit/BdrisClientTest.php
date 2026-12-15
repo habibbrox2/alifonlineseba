@@ -25,6 +25,7 @@ final class BdrisClientTest extends \Codeception\Test\Unit
         assertSame('2001-10-23', $fields['birth_date']);
         assertSame('Female', $fields['sex_en']);
         assertSame('নারী', $fields['sex_bn']);
+        assertSame('Savar', $fields['registration_office_en']);
         assertSame('2020-01-01', $fields['registration_date']);
         assertSame('2020-01-02', $fields['issuance_date']);
         assertSame('Sumaiya Akter', $fields['name_en']);

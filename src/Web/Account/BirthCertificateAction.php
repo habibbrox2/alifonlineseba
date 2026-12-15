@@ -68,6 +68,9 @@ final readonly class BirthCertificateAction
                 'lookup' => $manual
                     ? new Response(302, ['Location' => '/birth-certificate/manual'])
                     : $this->lookup($input, $ajax),
+                'reset' => $manual
+                    ? new Response(302, ['Location' => '/birth-certificate/manual'])
+                    : $this->resetLookup($ajax),
                 'submit' => $this->submit($input, $identity, $request, $manual),
                 default => new Response(302, ['Location' => $manual ? '/birth-certificate/manual' : '/birth-certificate']),
             };
@@ -145,9 +148,14 @@ final readonly class BirthCertificateAction
      * @param string[] $errors
      * @param array<string, string>|null $record
      */
-    private function lookupJson(bool $ok, array $errors, ?array $record = null): ResponseInterface
+    private function lookupJson(bool $ok, array $errors, ?array $record = null, bool $reset = false): ResponseInterface
     {
         $payload = ['ok' => $ok, 'errors' => $errors];
+
+        if ($reset) {
+            $payload['reset'] = true;
+            $payload['values'] = BirthCertificateData::prefill([], []);
+        }
 
         if ($ok && $record !== null) {
             $payload['values'] = BirthCertificateData::prefill($record, []);
@@ -164,6 +172,21 @@ final readonly class BirthCertificateAction
             ['Content-Type' => 'application/json'],
             json_encode($payload, JSON_UNESCAPED_UNICODE) ?: '{}',
         );
+    }
+
+    /**
+     * Abandon the looked-up record so a different UBRN can be fetched,
+     * without placing (or being forced through) an order first.
+     */
+    private function resetLookup(bool $ajax): ResponseInterface
+    {
+        $this->session->remove(self::SESSION_KEY);
+
+        if ($ajax) {
+            return $this->lookupJson(false, [], null, true);
+        }
+
+        return new Response(302, ['Location' => '/birth-certificate']);
     }
 
     private function submit(array $input, Identity $identity, ServerRequestInterface $request, bool $manual): ResponseInterface

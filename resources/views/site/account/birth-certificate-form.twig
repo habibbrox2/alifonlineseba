@@ -19,13 +19,47 @@
     <input type="hidden" name="do" value="submit">
 
     {% for group, items in groups %}
-        <section class="card p-4 sm:p-6">
+        <section class="card p-4 sm:p-6"{% if group == 'নিবন্ধন তথ্য' %} x-data="{ showVerify: false }"{% endif %}>
             <h2 class="mb-4 flex items-center gap-2 text-base font-bold text-neutral-900">
                 {{ icon(group starts with 'ঠিকানা' or group starts with 'জন্মস্থান' ? 'map-pin' : 'file-text', 'w-4 h-4 text-primary-600') }} {{ group }}
             </h2>
+            {% if group == 'নিবন্ধন তথ্য' %}
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <span class="text-sm font-medium text-neutral-700">ভেরিফাই কী ও লিংক</span>
+                    <label class="switch-field">
+                        <input type="checkbox" x-model="showVerify" aria-label="ভেরিফাই কী ও লিংক দেখান">
+                        <span class="switch-track"></span>
+                    </label>
+                </div>
+            {% endif %}
             <div class="grid gap-5 {{ group == 'পিতা ও মাতার তথ্য' ? 'sm:grid-cols-3' : 'sm:grid-cols-2' }}">
                 {% for field in items %}
-                    {% include 'components/form-row.twig' with { field: field } %}
+                    {% if field.name == 'sex' %}
+                        {# Sex is one dropdown, not separate Bangla/English
+                           inputs: the Bangla value drives the derived pair
+                           server-side (see BirthCertificateData::sexPair). #}
+                        <div>
+                            <label for="fld-sex" class="form-label">
+                                {{ field.label }}
+                                {% if field.required|default(false) %}<span class="text-danger-600">*</span>{% endif %}
+                            </label>
+                            <select id="fld-sex" name="sex" class="form-input" required>
+                                <option value="" {% if field.value is empty %}selected{% endif %}>নির্বাচন করুন</option>
+                                {% for option in ['পুরুষ', 'নারী', 'অন্যান্য'] %}
+                                    <option value="{{ option }}" {{ field.value == option ? 'selected' }}>{{ option }}</option>
+                                {% endfor %}
+                            </select>
+                            {% if field.error %}
+                                <p class="form-error" role="alert">{{ field.error }}</p>
+                            {% endif %}
+                        </div>
+                    {% elseif field.name in ['verify_key', 'verify_link'] %}
+                        <div x-show="showVerify" x-cloak>
+                            {% include 'components/form-row.twig' with { field: field } %}
+                        </div>
+                    {% else %}
+                        {% include 'components/form-row.twig' with { field: field } %}
+                    {% endif %}
                 {% endfor %}
             </div>
         </section>
