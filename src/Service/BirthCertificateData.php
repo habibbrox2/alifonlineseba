@@ -310,7 +310,9 @@ final class BirthCertificateData
             // here saves the customer from retyping what BDRIS just said.
             $unionEn = trim((string) ($values['union_office_en'] ?? ''));
             $unionBn = trim((string) ($values['union_office_bn'] ?? ''));
-            $values['office_name_en'] = $unionEn !== '' ? $unionEn . ' Union Parishad' : 'Union Parishad';
+            if (trim((string) ($values['office_name_en'] ?? '')) === '') {
+                $values['office_name_en'] = $unionEn !== '' ? $unionEn . ' Union Parishad' : 'Union Parishad';
+            }
             $values['office_name_bn'] = $unionBn !== '' ? $unionBn . ' ইউনিয়ন পরিষদ' : 'ইউনিয়ন পরিষদ';
         } else {
             foreach (self::formFields() as $field) {
@@ -321,6 +323,12 @@ final class BirthCertificateData
         // One district answer fills every district field (birthplace,
         // office and address districts are the same place typed thrice).
         $values = self::withDistrictFilled($values);
+
+        // The upazila office is the upazila above, until changed.
+        if (trim((string) ($values['upazila_office_en'] ?? '')) === ''
+            && trim((string) ($values['upazila_en'] ?? '')) !== '') {
+            $values['upazila_office_en'] = trim((string) $values['upazila_en']);
+        }
 
         // A recognised Bangladesh district implies the country.
         if (trim((string) ($values['country_en'] ?? '')) === '' && self::isBangladeshDistrict($values)) {
@@ -566,6 +574,7 @@ final class BirthCertificateData
             'upazila_office_en' => $upazilaEn,
             'union_office_bn' => $unionBn,
             'union_office_en' => $unionEn,
+            'office_name_en' => $text('registration_office_en') !== '' ? $text('registration_office_en') : $text('registration_office'),
             'upazila' => $upazilaEn,
             'upazila_bn' => $upazilaEn,
             'upazila_en' => $upazilaEn,

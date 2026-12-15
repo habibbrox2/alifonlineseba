@@ -131,6 +131,7 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
             'name_bn' => 'সুমাইয়া',
             'name_en' => 'Sumaiya',
             'sex_en' => 'Female',
+            'registration_office_en' => 'ROWAIL UNION PARISHAD',
             'birth_date' => '2001-10-23',
             'father_name_bn' => 'আব্দুল করিম',
             'father_name_en' => 'Abdul Karim',
@@ -147,6 +148,7 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
         assertSame('Birulia, Savar, Dhaka, Bangladesh', $mapped['permanent_address_en']);
         assertSame('Female', $mapped['sex_en']);
         assertSame('নারী', $mapped['sex'], 'The single printed value is the Bangla spelling.');
+        assertSame('ROWAIL UNION PARISHAD', $mapped['office_name_en'], 'The portal office line is kept verbatim.');
 
         $normalised = BirthCertificateData::normalise($mapped);
         assertSame('Twenty Third of October Two Thousand One', $normalised['birth_date_words_en']);
@@ -317,5 +319,27 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
             'country_en' => 'India',
         ]);
         assertSame('India', $kept['country_en'], 'A typed country is never overwritten.');
+    }
+
+    public function testPrefillKeepsThePortalOfficeNameAndFillsTheUpazilaOffice(): void
+    {
+        $fromRecord = BirthCertificateData::prefill([
+            'registration_number' => '20012611471127204',
+            'registration_office_en' => 'ZONE - 10, DHAKA SOUTH CITY CORPORATION',
+            'union_en' => 'Birulia',
+            'upazila_en' => 'Savar',
+            'district_en' => 'Dhaka',
+        ]);
+
+        assertSame(
+            'ZONE - 10, DHAKA SOUTH CITY CORPORATION',
+            $fromRecord['office_name_en'],
+            'The portal office line wins over the derived Union Parishad name.',
+        );
+        assertSame('Savar', $fromRecord['upazila_office_en']);
+
+        $fromPosted = BirthCertificateData::prefill([], ['upazila_en' => 'Savar']);
+
+        assertSame('Savar', $fromPosted['upazila_office_en']);
     }
 }

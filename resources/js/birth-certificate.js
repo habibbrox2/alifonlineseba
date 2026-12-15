@@ -122,6 +122,19 @@ const BD_DISTRICTS_BN = new Set([
   'টাঙ্গাইল', 'ঠাকুরগাঁও',
 ]);
 
+// Upazila → its office: typing the upazila fills the (English) upazila
+// office field while that field is still empty.
+const upazilaInput = document.querySelector('input[name=upazila_en]');
+const upazilaOfficeInput = document.querySelector('input[name=upazila_office_en]');
+if (upazilaInput && upazilaOfficeInput) {
+  upazilaInput.addEventListener('input', () => {
+    if (upazilaOfficeInput.value.trim() === '') {
+      upazilaOfficeInput.value = upazilaInput.value;
+      upazilaOfficeInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+}
+
 const countryEnInput = document.querySelector('input[name=country_en]');
 if (countryEnInput) {
   document
