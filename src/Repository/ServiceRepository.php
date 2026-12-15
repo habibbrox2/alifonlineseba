@@ -115,6 +115,27 @@ final class ServiceRepository
     }
 
     /**
+     * Active-service count per category, in one grouped query — the listing
+     * page's category chips need the shape of the whole catalogue without
+     * pulling every service row in just to count them.
+     *
+     * @return array<int, int> category id => active service count
+     */
+    public function serviceCountsByCategory(): array
+    {
+        $rows = $this->db
+            ->createCommand("SELECT [[category_id]] AS [[category_id]], COUNT(*) AS [[cnt]] FROM {{%service}} WHERE [[status]] = 'active' AND [[deleted_at]] IS NULL GROUP BY [[category_id]]")
+            ->queryAll();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $counts[(int) $row['category_id']] = (int) $row['cnt'];
+        }
+
+        return $counts;
+    }
+
+    /**
      * The catalogue as a storefront *card* needs it — eight columns, no `*`.
      *
      * `servicesByCategory()` is `SELECT *`, which for 3 000-odd services also
