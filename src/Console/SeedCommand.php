@@ -220,8 +220,7 @@ final class SeedCommand extends Command
             ['call-list-cdr', 'αªòαª▓ αªô αªÅαª╕αªÅαª«αªÅαª╕ αª▓αª┐αª╕αºìαªƒ (αº⌐ αªô αº¼ αª«αª╛αª╕)', 'call-sms-list-cdr', 1300, 'phone-call', 'CDR PDF', 'αº⌐ αªÑαºçαªòαºç αº¼ αª«αª╛αª╕αºçαª░ αªçαª¿αªòαª╛αª«αª┐αªé-αªåαªëαªƒαªùαºïαª»αª╝αª┐αªé αªòαª▓ αªô αª«αºçαª╕αºçαª£ αª░αºçαªòαª░αºìαªí (CDR PDF)αÑñ'],
 
             // αª£αª¿αºìαª« αª¿αª┐αª¼αª¿αºìαªºαª¿
-            ['birth-registration', 'αª£αª¿αºìαª« αª¿αª┐αª¼αª¿αºìαªºαª¿ αª╕αª¿αªª αªñαºêαª░αª┐', 'birth-certificate-make', 20, 'file-check', 'αªàαªƒαºïαª«αºçαªƒαª┐αªò PDF', 'αª¿αª╛αª«, αª£αª¿αºìαª«αªñαª╛αª░αª┐αªû αªô αª¬αª┐αªñαª╛-αª«αª╛αªñαª╛αª░ αªñαªÑαºìαª» αªªαª┐αª»αª╝αºç αª¼αª╛αªéαª▓αª╛/αªçαªéαª░αºçαª£αª┐ αª£αª¿αºìαª« αª¿αª┐αª¼αª¿αºìαªºαª¿ αª╕αª¿αªª αªñαºêαª░αª┐ αªòαª░αºüαª¿αÑñ'],
-            ['birth-registration', 'αª£αª¿αºìαª«αª¿αª┐αª¼αª¿αºìαªºαª¿ αªòαºìαª▓αºïαª¿ αªòαª¬αª┐', 'birth-certificate-clone', 15, 'file-check', 'αªàαªƒαºïαª«αºçαªƒαª┐αªò', 'αººαº¡ αªíαª┐αª£αª┐αªƒ αª¿αª«αºìαª¼αª░ αªô αª£αª¿αºìαª«αªñαª╛αª░αª┐αªû αªªαª┐αª»αª╝αºç αªçαª¿αª╕αºìαªƒαºìαª»αª╛αª¿αºìαªƒ αª£αª¿αºìαª«αª¿αª┐αª¼αª¿αºìαªºαª¿ αª╕αª¿αªª αª╕αª╛αª░αºìαªÜ αªô αª¬αºìαª░αª┐αª¿αºìαªƒαÑñ'],
+            ['birth-registration', 'জন্ম নিবন্ধন সনদ (অটো)', 'birth-certificate', 5, 'file-check', 'অটোমেটিক', 'জন্ম নিবন্ধন নম্বর, জন্মতারিখ ও ক্যাপচা দিয়ে BDRIS থেকে তথ্য এনে প্রিফিল ফর্ম পূরণ করে সনদ তৈরি করুন।'],
 
             // αª¬αª╛αª╕αª¬αºïαª░αºìαªƒ αªô BMET
             ['passport-bmet', 'MRP αª¬αª╛αª╕αª¬αºïαª░αºìαªƒ αªô αªç-αª¬αª╛αª╕αª¬αºïαª░αºìαªƒ SB Copy', 'mrp-epassport-sb-copy', 1000, 'plane', 'SB Copy', 'MRP αªô αªç-αª¬αª╛αª╕αª¬αºïαª░αºìαªƒαºçαª░ αªàαª½αª┐αª╕αª┐αª»αª╝αª╛αª▓ SB αªòαª¬αª┐ αªÅαª¼αªé NID To αª¬αª╛αª╕αª¬αºïαª░αºìαªƒ αªçαª¿αª½αª░αª«αºçαª╢αª¿αÑñ'],
@@ -263,36 +262,20 @@ final class SeedCommand extends Command
         }
 
         // ---- Manual birth certificate copy service -------------------------
-        // This is a manual form-entry service (no provider). Kept separate from
-        // the mock catalog above because it carries form_fields configuration.
+        // The manual-entry twin of the auto flow: the customer types the
+        // record into the certificate form, and BirthCertificateService
+        // issues against this entry.
         $copySlug = 'birth-certificate-copy';
         if (!isset($existingServiceSlugs[$copySlug]) && isset($catIds['birth-registration'])) {
             $this->services->createService([
                 'category_id' => $catIds['birth-registration'],
-                'name' => 'জন্ম নিবন্ধন সনদ কপি',
+                'name' => 'জন্ম নিবন্ধন সনদ (ম্যানুয়াল)',
                 'slug' => $copySlug,
-                'description' => 'জন্ম নিবন্ধন সনদের কপি তৈরি করুন। সব তথ্য ম্যানুয়ালি দিয়ে PDF ডাউনলোড করুন।',
+                'description' => 'সব তথ্য ম্যানুয়ালি পূরণ করে জন্ম নিবন্ধন সনদ তৈরি করুন।',
                 'icon' => 'copy',
                 'badge' => null,
-                'service_type' => 'manual',
-                'form_fields' => [
-                    ['name' => 'registration_number', 'required' => true, 'label' => 'জন্ম নিবন্ধন নম্বর'],
-                    ['name' => 'date_of_registration', 'required' => true, 'label' => 'নিবন্ধনের তারিখ'],
-                    ['name' => 'date_of_issuance', 'required' => true, 'label' => 'ইস্যুর তারিখ'],
-                    ['name' => 'birth_date', 'required' => true, 'label' => 'জন্ম তারিখ'],
-                    ['name' => 'name_bn', 'required' => true, 'label' => 'নাম (বাংলা)'],
-                    ['name' => 'name_en', 'required' => true, 'label' => 'Name (English)'],
-                    ['name' => 'sex', 'required' => true, 'label' => 'লিঙ্গ'],
-                    ['name' => 'father_name_bn', 'required' => true, 'label' => 'পিতার নাম (বাংলা)'],
-                    ['name' => 'father_name_en', 'required' => true, 'label' => 'Father (English)'],
-                    ['name' => 'mother_name_bn', 'required' => true, 'label' => 'মাতার নাম (বাংলা)'],
-                    ['name' => 'mother_name_en', 'required' => true, 'label' => 'Mother (English)'],
-                    ['name' => 'district_bn', 'required' => true, 'label' => 'জেলা (বাংলা)'],
-                    ['name' => 'district_en', 'required' => true, 'label' => 'District (English)'],
-                    ['name' => 'permanent_address_bn', 'required' => true, 'label' => 'স্থায়ী ঠিকানা (বাংলা)'],
-                    ['name' => 'permanent_address_en', 'required' => true, 'label' => 'Permanent Address (English)'],
-                ],
-                'price' => 0.00,
+                'service_type' => 'mock',
+                'price' => 5.00,
                 'status' => 'active',
                 'sort_order' => 100,
             ]);

@@ -41,11 +41,16 @@ final readonly class ServiceDetailAction
             return new \Nyholm\Psr7\Response(302, ['Location' => '/services']);
         }
 
-        // The birth-certificate flow is its own page: it needs a captcha from
-        // BDRIS before it can show a form at all, which the generic field
-        // schema here cannot express. The catalogue entry still prices it.
-        if ((string) $service['slug'] === 'birth-certificate-clone') {
+        // The birth-certificate flows are their own pages: the auto one
+        // needs a captcha from BDRIS before it can show a form at all, which
+        // the generic field schema here cannot express, and the manual one
+        // issues through the certificate service rather than the generic
+        // submit path. The catalogue entries still price them.
+        if ((string) $service['slug'] === 'birth-certificate') {
             return new \Nyholm\Psr7\Response(302, ['Location' => '/birth-certificate']);
+        }
+        if ((string) $service['slug'] === 'birth-certificate-copy') {
+            return new \Nyholm\Psr7\Response(302, ['Location' => '/birth-certificate/manual']);
         }
 
         $category = $this->services->findCategoryById((int) $service['category_id']);

@@ -1,11 +1,12 @@
 {% extends 'layouts/dashboard.twig' %}
 
-{% block title %}জন্ম নিবন্ধন সনদ — All Seba{% endblock %}
+{% block title %}জন্ম নিবন্ধন সনদ{{ manual ? ' (ম্যানুয়াল)' : ' (অটো)' }} — All Seba{% endblock %}
 
 {% block dashboard_content %}
+{% set formAction = manual ? '/birth-certificate/manual' : '/birth-certificate' %}
 {% include 'components/page-header.twig' with {
-    title: 'জন্ম নিবন্ধন সনদ',
-    description: 'BDRIS থেকে জন্ম তথ্য এনে সনদ তৈরি করুন',
+    title: manual ? 'জন্ম নিবন্ধন সনদ (ম্যানুয়াল)' : 'জন্ম নিবন্ধন সনদ (অটো)',
+    description: manual ? 'সব তথ্য পূরণ করে সনদ তৈরি করুন' : 'BDRIS থেকে জন্ম তথ্য এনে সনদ তৈরি করুন',
     backUrl: '/dashboard',
     backLabel: 'ড্যাশবোর্ডে ফিরে যান',
 } %}
@@ -13,11 +14,11 @@
 {% if lookupError %}
     <div class="alert alert-danger mb-5">
         {{ lookupError }}
-        <a href="/birth-certificate" class="btn btn-ghost btn-sm mt-2">আবার চেষ্টা করুন</a>
+        <a href="{{ formAction }}" class="btn btn-ghost btn-sm mt-2">আবার চেষ্টা করুন</a>
     </div>
 {% endif %}
 
-{% if not lookup %}
+{% if not lookup and not manual %}
     <div class="card mb-5 p-4 sm:p-6">
         <h2 class="mb-1 flex items-center gap-2 text-lg font-bold text-neutral-900">
             {{ icon('search', 'w-5 h-5 text-primary-600') }} জন্ম তথ্য আনুন
@@ -76,16 +77,22 @@
         {% endif %}
     </div>
 {% else %}
-    <div class="mb-5 rounded-xl border border-success-200 bg-success-50 px-4 py-3 text-sm text-success-800">
-        {{ icon('check-circle', 'inline w-4 h-4') }}
-        BDRIS থেকে জন্ম তথ্য পাওয়া গেছে। নিচের ফর্মে প্রয়োজনীয় ঘর পূরণ করুন — তারপর সনদ তৈরি হবে।
-    </div>
+    {% if manual %}
+        <div class="mb-5 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm text-primary-800">
+            নিচের ফর্মে জন্ম নিবন্ধন তথ্য পূরণ করুন — তারপর সনদ তৈরি হবে।
+        </div>
+    {% else %}
+        <div class="mb-5 rounded-xl border border-success-200 bg-success-50 px-4 py-3 text-sm text-success-800">
+            {{ icon('check-circle', 'inline w-4 h-4') }}
+            BDRIS থেকে জন্ম তথ্য পাওয়া গেছে। নিচের ফর্মে প্রয়োজনীয় ঘর পূরণ করুন — তারপর সনদ তৈরি হবে।
+        </div>
+    {% endif %}
 
     {% if formError %}
         <div class="alert alert-danger mb-5">{{ formError }}</div>
     {% endif %}
 
-    <form method="post" action="/birth-certificate" class="space-y-5"
+    <form method="post" action="{{ formAction }}" class="space-y-5"
           x-data="{ busy: false }" @submit="busy = true">
         <input type="hidden" name="_csrf" value="{{ csrf }}">
         <input type="hidden" name="do" value="submit">
