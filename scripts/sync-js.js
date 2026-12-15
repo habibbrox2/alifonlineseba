@@ -21,6 +21,7 @@ fs.copyFileSync(root + '/resources/js/confirm-dialog.js', dest + '/js/confirm-di
 fs.copyFileSync(root + '/resources/js/app-install.js', dest + '/js/app-install.js');
 fs.copyFileSync(root + '/resources/js/birth-certificate.js', dest + '/js/birth-certificate.js');
 fs.copyFileSync(root + '/resources/js/services-catalog.js', dest + '/js/services-catalog.js');
+fs.copyFileSync(root + '/resources/js/admin-bdris.js', dest + '/js/admin-bdris.js');
 fs.copyFileSync(root + '/resources/js/push-subscribe.js', dest + '/js/push-subscribe.js');
 fs.copyFileSync(root + '/resources/js/push-prompt.js', dest + '/js/push-prompt.js');
 fs.copyFileSync(root + '/resources/js/firebase-social-auth.js', dest + '/js/firebase-social-auth.js');

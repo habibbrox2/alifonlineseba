@@ -101,6 +101,17 @@ window.thServiceRequest = function thServiceRequest(raw) {
         : flattenResult(data.result);
     },
 
+    /** Apply a change somebody else made (the poller path): the same
+     * re-derive as apply(), worded as external, and — when a file just
+     * landed — a notice pointing at the download button that appeared. */
+    applyExternal(data, gotFile) {
+      this.apply(data);
+      this.externalChange = true;
+      if (gotFile) {
+        this.notice = { kind: 'success', text: 'ফাইল তৈরি হয়েছে — এখন ডাউনলোড করতে পারবেন।' };
+      }
+    },
+
     async run(action) {
       if (!action || this.loading !== null) return;
 
@@ -201,6 +212,7 @@ window.thServiceRequest = function thServiceRequest(raw) {
       }
 
       // Refresh this row from the server so the poller picks up the new PDF.
+      const previous = this.status;
       this.apply(response.data);
       this.notice = { kind: 'success', text: response.message || 'হালনাগাদ হয়েছে।Certificate PDF re-generated।' };
 
@@ -245,7 +257,8 @@ function bumpChipCounts(previous, next) {
     if (delta === 0) return;
 
     out.textContent = String(Math.max(0, Number(out.textContent || 0) + delta));
-  })
+  });
+}
 
 /* ============================================================
  * The poller
