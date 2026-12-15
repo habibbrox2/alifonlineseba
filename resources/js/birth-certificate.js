@@ -89,3 +89,54 @@ if (lookupForm) {
     }
   });
 }
+
+// District → country: typing a recognised Bangladesh district in any
+// district field pre-fills the (English) country field while it is empty.
+// The server does the same at prefill time; this keeps the form live.
+const BD_DISTRICTS_EN = new Set([
+  'bagerhat', 'bandarban', 'barguna', 'barishal', 'bhola', 'bogura', 'brahmanbaria',
+  'chandpur', 'chapainawabganj', 'chattogram', 'chuadanga', "cox's bazar", 'cumilla',
+  'dhaka', 'dinajpur', 'faridpur', 'feni', 'gaibandha', 'gazipur', 'gopalganj',
+  'habiganj', 'jamalpur', 'jashore', 'jhalokati', 'jhenaidah', 'joypurhat',
+  'khagrachari', 'khulna', 'kishoreganj', 'kurigram', 'kushtia', 'lakshmipur',
+  'lalmonirhat', 'madaripur', 'magura', 'manikganj', 'meherpur', 'moulvibazar',
+  'munshiganj', 'mymensingh', 'naogaon', 'narail', 'narayanganj', 'narsingdi',
+  'natore', 'netrokona', 'nilphamari', 'noakhali', 'pabna', 'panchagarh',
+  'patuakhali', 'pirojpur', 'rajbari', 'rajshahi', 'rangamati', 'rangpur',
+  'satkhira', 'shariatpur', 'sherpur', 'sirajganj', 'sunamganj', 'sylhet',
+  'tangail', 'thakurgaon',
+  // Older/alternate spellings of the same districts.
+  'barisal', 'chittagong', 'comilla', 'jessore', 'coxs bazar',
+]);
+const BD_DISTRICTS_BN = new Set([
+  'বাগেরহাট', 'বান্দরবান', 'বরগুনা', 'বরিশাল', 'ভোলা', 'বগুড়া', 'ব্রাহ্মণবাড়িয়া',
+  'চাঁদপুর', 'চাঁপাইনবাবগঞ্জ', 'চট্টগ্রাম', 'চুয়াডাঙ্গা', 'কক্সবাজার', 'কুমিল্লা',
+  'ঢাকা', 'দিনাজপুর', 'ফরিদপুর', 'ফেনী', 'গাইবান্ধা', 'গাজীপুর', 'গোপালগঞ্জ',
+  'হবিগঞ্জ', 'জামালপুর', 'যশোর', 'ঝালকাঠি', 'ঝিনাইদহ', 'জয়পুরহাট',
+  'খাগড়াছড়ি', 'খুলনা', 'কিশোরগঞ্জ', 'কুড়িগ্রাম', 'কুষ্টিয়া', 'লক্ষ্মীপুর',
+  'লালমনিরহাট', 'মাদারীপুর', 'মাগুরা', 'মানিকগঞ্জ', 'মেহেরপুর', 'মৌলভীবাজার',
+  'মুন্সীগঞ্জ', 'ময়মনসিংহ', 'নওগাঁ', 'নড়াইল', 'নারায়ণগঞ্জ', 'নরসিংদী',
+  'নাটোর', 'নেত্রকোনা', 'নীলফামারী', 'নোয়াখালী', 'পাবনা', 'পঞ্চগড়',
+  'পটুয়াখালী', 'পিরোজপুর', 'রাজবাড়ী', 'রাজশাহী', 'রাঙ্গামাটি', 'রংপুর',
+  'সাতক্ষীরা', 'শরীয়তপুর', 'শেরপুর', 'সিরাজগঞ্জ', 'সুনামগঞ্জ', 'সিলেট',
+  'টাঙ্গাইল', 'ঠাকুরগাঁও',
+]);
+
+const countryEnInput = document.querySelector('input[name=country_en]');
+if (countryEnInput) {
+  document
+    .querySelectorAll('input[name=district_en], input[name=district_bn], input[name=district_office_en]')
+    .forEach((el) => {
+      el.addEventListener('input', () => {
+        if (countryEnInput.value.trim() !== '') return;
+        const value = el.value.trim();
+        const known = el.name === 'district_bn'
+          ? BD_DISTRICTS_BN.has(value)
+          : BD_DISTRICTS_EN.has(value.toLowerCase());
+        if (known) {
+          countryEnInput.value = 'Bangladesh';
+          countryEnInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+    });
+}

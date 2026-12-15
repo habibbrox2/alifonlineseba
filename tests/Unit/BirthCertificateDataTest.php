@@ -294,4 +294,28 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
         assertSame('Savar', $fromPosted['district_office_en']);
         assertSame('Savar', $fromPosted['district_bn']);
     }
+
+    public function testPrefillFillsCountryFromARecognisedDistrict(): void
+    {
+        $fromDistrict = BirthCertificateData::prefill([], [
+            'district_en' => 'Dhaka',
+        ]);
+        assertSame('Bangladesh', $fromDistrict['country_en']);
+
+        $fromBangla = BirthCertificateData::prefill([], [
+            'district_bn' => 'ঢাকা',
+        ]);
+        assertSame('Bangladesh', $fromBangla['country_en']);
+
+        $unknown = BirthCertificateData::prefill([], [
+            'district_en' => 'Springfield',
+        ]);
+        assertSame('', $unknown['country_en']);
+
+        $kept = BirthCertificateData::prefill([], [
+            'district_en' => 'Dhaka',
+            'country_en' => 'India',
+        ]);
+        assertSame('India', $kept['country_en'], 'A typed country is never overwritten.');
+    }
 }
