@@ -23,8 +23,7 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
     private const COMPLETE = [
         'name_bn' => 'মোছাঃ সুমাইয়া আক্তার',
         'name_en' => 'Sumaiya Akter',
-        'sex_bn' => 'নারী',
-        'sex_en' => 'Female',
+        'sex' => 'নারী',
         'birth_date' => '2001-10-23',
         'father_name_bn' => 'মোঃ আব্দুল করিম',
         'father_name_en' => 'Abdul Karim',
@@ -210,14 +209,14 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
      * village/post-office/upazila/district parts instead of being typed.
      * Parent nationality is likewise collected in English only. Office and
      * birthplace Bangla spellings are likewise not collected; the
-     * certificate defaults or reuses them at normalise time. Sex is
-     * collected as a Bangla/English pair; either spelling drives the other.
+     * certificate defaults or reuses them at normalise time. Sex is one
+     * dropdown value; the Bangla/English pair is derived from it.
      *
      * @var string[]
      */
     private const SOURCE_FORM_FIELDS = [
         'registration_number', 'date_of_registration', 'date_of_issuance',
-        'name_bn', 'name_en', 'birth_date', 'sex_bn', 'sex_en',
+        'name_bn', 'name_en', 'birth_date', 'sex',
         'father_name_bn', 'father_name_en', 'father_nationality_en',
         'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
         'district_office_en', 'upazila_office_en',

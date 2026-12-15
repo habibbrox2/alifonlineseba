@@ -143,7 +143,7 @@ final class BirthCertificateData
      */
     public const FORM_GROUPS = [
         'নিবন্ধন তথ্য' => ['registration_number', 'date_of_registration', 'date_of_issuance', 'verify_key', 'verify_link'],
-        'ব্যক্তিগত তথ্য' => ['name_bn', 'name_en', 'birth_date', 'sex_bn', 'sex_en'],
+        'ব্যক্তিগত তথ্য' => ['name_bn', 'name_en', 'birth_date', 'sex'],
         'পিতা ও মাতার তথ্য' => [
             'father_name_bn', 'father_name_en', 'father_nationality_en',
             'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
@@ -180,8 +180,7 @@ final class BirthCertificateData
             'name_bn' => ['নাম (বাংলা)', 'text', true, ''],
             'name_en' => ['নাম (ইংরেজি)', 'text', true, ''],
             'birth_date' => ['জন্ম তারিখ', 'date', true, ''],
-            'sex_bn' => ['লিঙ্গ (বাংলা)', 'text', true, 'পুরুষ / নারী / অন্যান্য'],
-            'sex_en' => ['লিঙ্গ (ইংরেজি)', 'text', false, 'Male / Female / Other'],
+            'sex' => ['লিঙ্গ', 'text', true, 'পুরুষ / নারী / অন্যান্য'],
 
             'father_name_bn' => ['পিতার নাম (বাংলা)', 'text', true, ''],
             'father_name_en' => ['পিতার নাম (ইংরেজি)', 'text', true, ''],
