@@ -24,10 +24,10 @@ use RuntimeException;
  * defensive: a changed page yields "could not parse", never a half-filled
  * certificate.
  *
- * Plain cURL rather than a PSR-18 client on purpose: the cookie jar is the
- * whole mechanism, and cURL is the one HTTP client this project can rely on in
- * production without adding a dependency. Cookies are kept per PHP session in
- * a file under `runtime/`, outside the web root.
+ * cURL is the primary transport — the cookie jar is the whole mechanism.
+ * Hosts without ext-curl (some shared hosting) fall back to PHP streams
+ * driving the same jar, so the lookup keeps working there. Cookies are
+ * kept per PHP session in a file under `runtime/`, outside the web root.
  */
 final class BdrisClient
 {
@@ -78,7 +78,7 @@ final class BdrisClient
     private function initCaptcha(string $sessionId, string $path, string $label): array
     {
         $cookie = $this->cookieFile($sessionId);
-        $html = $this->curlGet(self::BASE_URL . $path, $cookie);
+        $html = $this->httpGet(self::BASE_URL . $path, $cookie);
         if ($html === '') {
             throw new RuntimeException($label . ' যাচাই পেজ খোলা যায়নি।');
         }
@@ -91,7 +91,7 @@ final class BdrisClient
             throw new RuntimeException('BDRIS পেজ থেকে টোকেন বা ক্যাপচা পাওয়া যায়নি — সাইটটি হয়তো বদলেছে।');
         }
 
-        $image = $this->curlGet(
+        $image = $this->httpGet(
             self::BASE_URL . '/DefaultCaptcha/Generate?t=' . rawurlencode($captchaDeText),
             $cookie,
             self::BASE_URL . $path,
@@ -124,7 +124,7 @@ final class BdrisClient
         string $token,
         string $captchaDeText,
     ): array {
-        $html = $this->curlPostMultipart(
+        $html = $this->httpPostMultipart(
             self::BASE_URL . '/UBRNVerification/Search',
             [
                 '__RequestVerificationToken' => $token,
@@ -165,7 +165,7 @@ final class BdrisClient
         string $token,
         string $captchaDeText,
     ): array {
-        $html = $this->curlPost(
+        $html = $this->httpPostForm(
             self::BASE_URL . '/UDRNVerification/Search',
             [
                 '__RequestVerificationToken' => $token,
@@ -424,10 +424,15 @@ final class BdrisClient
     /**
      * GET a page, keeping cookies in the session's jar.
      *
-     * @return string body, or '' on a transport/HTTP failure
+     * cURL is the primary transport; when ext-curl is unavailable the same
+     * jar is driven through PHP streams instead.
      */
-    private function curlGet(string $url, string $cookieFile, ?string $referer = null): string
+    private function httpGet(string $url, string $cookieFile, ?string $referer = null): string
     {
+        if (!$this->curlAvailable()) {
+            return $this->streamRequest('GET', $url, $cookieFile, $referer);
+        }
+
         $handle = $this->handle($url, $cookieFile, $referer);
         curl_setopt($handle, CURLOPT_HTTPGET, true);
         $body = curl_exec($handle);
@@ -442,16 +447,25 @@ final class BdrisClient
      *
      * @param array<string, string> $fields
      */
-    private function curlPost(string $url, array $fields, string $cookieFile, ?string $referer = null): string
+    private function httpPostForm(string $url, array $fields, string $cookieFile, ?string $referer = null): string
     {
+        $body = http_build_query($fields);
+
+        if (!$this->curlAvailable()) {
+            return $this->streamRequest('POST', $url, $cookieFile, $referer, [
+                'Content-Type: application/x-www-form-urlencoded',
+                'Content-Length: ' . strlen($body),
+            ], $body);
+        }
+
         $handle = $this->handle($url, $cookieFile, $referer);
         curl_setopt($handle, CURLOPT_POST, true);
-        curl_setopt($handle, CURLOPT_POSTFIELDS, http_build_query($fields));
-        $body = curl_exec($handle);
-        $this->assertResult($handle, $body);
+        curl_setopt($handle, CURLOPT_POSTFIELDS, $body);
+        $response = curl_exec($handle);
+        $this->assertResult($handle, $response);
         @chmod($cookieFile, 0o600);
 
-        return (string) $body;
+        return (string) $response;
     }
 
     /**
@@ -463,7 +477,7 @@ final class BdrisClient
      *
      * @param array<string, string> $fields
      */
-    private function curlPostMultipart(string $url, array $fields, string $cookieFile, ?string $referer = null): string
+    private function httpPostMultipart(string $url, array $fields, string $cookieFile, ?string $referer = null): string
     {
         $boundary = '----WebKitFormBoundary' . bin2hex(random_bytes(8));
         $eol = "\r\n";
@@ -473,10 +487,16 @@ final class BdrisClient
         }
         $body .= "--{$boundary}--{$eol}";
 
-        $handle = $this->handle($url, $cookieFile, $referer, [
+        $headers = [
             'Content-Type: multipart/form-data; boundary=' . $boundary,
             'Content-Length: ' . strlen($body),
-        ]);
+        ];
+
+        if (!$this->curlAvailable()) {
+            return $this->streamRequest('POST', $url, $cookieFile, $referer, $headers, $body);
+        }
+
+        $handle = $this->handle($url, $cookieFile, $referer, $headers);
         curl_setopt($handle, CURLOPT_POST, true);
         curl_setopt($handle, CURLOPT_POSTFIELDS, $body);
         $response = curl_exec($handle);
@@ -490,7 +510,7 @@ final class BdrisClient
     private function handle(string $url, string $cookieFile, ?string $referer, array $extraHeaders = [])
     {
         if (!function_exists('curl_init')) {
-            throw new RuntimeException('সার্ভারে cURL ইনস্টল করা নেই — BDRIS সংযোগ সম্ভব নয়।');
+            throw new RuntimeException('সার্ভারে HTTP সংযোগের মাধ্যম নেই — BDRIS সংযোগ সম্ভব নয়।');
         }
 
         $dir = dirname($cookieFile);
@@ -532,6 +552,208 @@ final class BdrisClient
                 $error !== '' ? ' — ' . $error : '',
             ));
         }
+    }
+
+    private function curlAvailable(): bool
+    {
+        return function_exists('curl_init');
+    }
+
+    /**
+     * The same request over PHP streams, for hosts without ext-curl.
+     *
+     * The jar stays in Netscape format so both transports share it: cookies
+     * are sent from the jar and every Set-Cookie response writes back.
+     *
+     * @param string[] $headers
+     */
+    private function streamRequest(string $method, string $url, string $cookieFile, ?string $referer, array $headers = [], ?string $body = null): string
+    {
+        $host = (string) (parse_url($url, PHP_URL_HOST) ?? '');
+        $cookie = $this->cookieHeader($cookieFile, $host);
+        if ($cookie !== '') {
+            $headers[] = 'Cookie: ' . $cookie;
+        }
+
+        $context = stream_context_create([
+            'http' => [
+                'method' => $method,
+                'header' => implode("\r\n", array_merge([
+                    'Origin: ' . self::BASE_URL,
+                    'Referer: ' . ($referer ?? self::BASE_URL . '/'),
+                    'User-Agent: ' . self::USER_AGENT,
+                ], $headers)),
+                'content' => $body ?? '',
+                'follow_location' => 1,
+                'max_redirects' => 3,
+                'timeout' => self::TIMEOUT,
+                'ignore_errors' => true,
+                'protocol_version' => 1.1,
+            ],
+            'ssl' => [
+                'verify_peer' => true,
+                'verify_peer_name' => true,
+                'SNI_enabled' => true,
+            ],
+        ]);
+
+        $response = @file_get_contents($url, false, $context);
+        $streamError = (string) (error_get_last()['message'] ?? '');
+        $responseHeaders = $http_response_header ?? [];
+        $status = 0;
+        foreach ($responseHeaders as $line) {
+            if (preg_match('#^HTTP/\S+ (\d{3})#', $line, $m) === 1) {
+                $status = (int) $m[1];
+            }
+        }
+        $this->storeCookies($cookieFile, $responseHeaders, $host);
+        @chmod($cookieFile, 0o600);
+
+        if ($response === false || $status >= 400) {
+            throw new RuntimeException(sprintf(
+                'BDRIS সার্ভারে সংযোগ ব্যর্থ (HTTP %d%s)।',
+                $status,
+                $streamError !== '' ? ' — ' . $streamError : '',
+            ));
+        }
+
+        return (string) $response;
+    }
+
+    /** @return list<array{domain: string, path: string, secure: bool, expires: int, name: string, value: string}> */
+    private function readCookieJar(string $cookieFile): array
+    {
+        if (!is_file($cookieFile)) {
+            return [];
+        }
+
+        $cookies = [];
+        foreach (file($cookieFile, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+            if (str_starts_with($line, '#HttpOnly_')) {
+                $line = substr($line, strlen('#HttpOnly_'));
+            } elseif (str_starts_with($line, '#')) {
+                continue;
+            }
+
+            $parts = explode("\t", $line);
+            if (count($parts) < 7) {
+                continue;
+            }
+
+            $cookies[] = [
+                'domain' => $parts[0],
+                'path' => $parts[2],
+                'secure' => $parts[3] === 'TRUE',
+                'expires' => (int) $parts[4],
+                'name' => $parts[5],
+                'value' => implode("\t", array_slice($parts, 6)),
+            ];
+        }
+
+        return $cookies;
+    }
+
+    private function cookieHeader(string $cookieFile, string $host): string
+    {
+        $pairs = [];
+        foreach ($this->readCookieJar($cookieFile) as $cookie) {
+            $domain = ltrim($cookie['domain'], '.');
+            if ($domain !== '' && $host !== $domain && !str_ends_with($host, '.' . $domain)) {
+                continue;
+            }
+            if ($cookie['expires'] > 0 && $cookie['expires'] < time()) {
+                continue;
+            }
+            $pairs[] = $cookie['name'] . '=' . $cookie['value'];
+        }
+
+        return implode('; ', $pairs);
+    }
+
+    /** @param string[] $responseHeaders */
+    private function storeCookies(string $cookieFile, array $responseHeaders, string $host): void
+    {
+        $dir = dirname($cookieFile);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0o750, true);
+        }
+
+        $cookies = $this->readCookieJar($cookieFile);
+        $seen = false;
+
+        foreach ($responseHeaders as $line) {
+            if (stripos($line, 'Set-Cookie:') !== 0) {
+                continue;
+            }
+
+            $segments = array_map('trim', explode(';', trim(substr($line, strlen('Set-Cookie:')))));
+            $first = (string) array_shift($segments);
+            $eq = strpos($first, '=');
+            if ($eq === false) {
+                continue;
+            }
+
+            $name = trim(substr($first, 0, $eq));
+            $value = trim(substr($first, $eq + 1));
+            $domain = $host;
+            $path = '/';
+            $expires = 0;
+            $secure = false;
+
+            foreach ($segments as $attr) {
+                $attrEq = strpos($attr, '=');
+                $attrName = strtolower(trim($attrEq === false ? $attr : substr($attr, 0, $attrEq)));
+                $attrValue = $attrEq === false ? '' : trim(substr($attr, $attrEq + 1));
+
+                if ($attrName === 'domain' && $attrValue !== '') {
+                    $domain = $attrValue;
+                } elseif ($attrName === 'path' && $attrValue !== '') {
+                    $path = $attrValue;
+                } elseif ($attrName === 'max-age' && is_numeric($attrValue)) {
+                    $expires = time() + (int) $attrValue;
+                } elseif ($attrName === 'expires' && ($ts = strtotime($attrValue)) !== false) {
+                    $expires = $ts;
+                } elseif ($attrName === 'secure') {
+                    $secure = true;
+                }
+            }
+
+            $cookies = array_values(array_filter(
+                $cookies,
+                static fn (array $c): bool => !(
+                    $c['name'] === $name
+                    && $c['path'] === $path
+                    && ltrim($c['domain'], '.') === ltrim($domain, '.')
+                ),
+            ));
+            $cookies[] = [
+                'domain' => $domain,
+                'path' => $path,
+                'secure' => $secure,
+                'expires' => $expires,
+                'name' => $name,
+                'value' => $value,
+            ];
+            $seen = true;
+        }
+
+        if (!$seen && !is_file($cookieFile)) {
+            return;
+        }
+
+        $lines = ['# Netscape HTTP Cookie File'];
+        foreach ($cookies as $c) {
+            $lines[] = implode("\t", [
+                $c['domain'],
+                'FALSE',
+                $c['path'],
+                $c['secure'] ? 'TRUE' : 'FALSE',
+                (string) $c['expires'],
+                $c['name'],
+                $c['value'],
+            ]);
+        }
+        file_put_contents($cookieFile, implode("\n", $lines) . "\n");
     }
 
     private function cookieFile(string $sessionId): string
