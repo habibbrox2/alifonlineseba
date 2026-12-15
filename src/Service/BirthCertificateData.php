@@ -57,6 +57,13 @@ final class BirthCertificateData
         'district_en',
         'permanent_address_bn',
         'permanent_address_en',
+        'village_bn',
+        'village_en',
+        'post_office_bn',
+        'post_office_en',
+        'ward_number',
+        'upazila_bn',
+        'upazila_en',
         'verify_key',
         'verify_link',
         'qr_payload',
@@ -434,6 +441,13 @@ final class BirthCertificateData
             'district_en' => $districtEn,
             'permanent_address_bn' => self::text($input, 'permanent_address_bn'),
             'permanent_address_en' => self::text($input, 'permanent_address_en'),
+            'village_bn' => self::text($input, 'village_bn'),
+            'village_en' => self::text($input, 'village_en'),
+            'post_office_bn' => self::text($input, 'post_office_bn'),
+            'post_office_en' => self::text($input, 'post_office_en'),
+            'ward_number' => self::text($input, 'ward_number'),
+            'upazila_bn' => self::text($input, 'upazila_bn'),
+            'upazila_en' => self::text($input, 'upazila_en'),
         ];
 
         // Verify code and link travel together: the code is printed under the
