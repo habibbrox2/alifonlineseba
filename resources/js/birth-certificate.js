@@ -140,3 +140,63 @@ if (countryEnInput) {
       });
     });
 }
+
+// Abandon the fetched record and start a fresh lookup: the server cleared
+// the session record, and the JSON answer carries blank form values plus
+// a fresh captcha. Without JavaScript the same form posts normally and
+// the server re-renders with a fresh lookup step.
+const resetForm = document.querySelector('form[data-birth-reset]');
+if (resetForm) {
+  const resetErrorsBox = document.getElementById('lookup-errors');
+  const resetLookupCard = document.getElementById('lookup-card');
+  const resetFormWrap = document.getElementById('certificate-form-wrap');
+  const resetCaptchaImg = document.getElementById('bdris-captcha-img');
+
+  resetForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      const res = await fetch(resetForm.action, {
+        method: 'POST',
+        body: new FormData(resetForm),
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+      });
+      const data = await res.json();
+      if (data.reset) {
+        if (resetFormWrap) {
+          for (const [name, value] of Object.entries(data.values || {})) {
+            const el = resetFormWrap.querySelector('[name="' + name + '"]');
+            if (el) {
+              el.value = value;
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          }
+          resetFormWrap.hidden = true;
+        }
+        if (resetErrorsBox) {
+          resetErrorsBox.hidden = true;
+          resetErrorsBox.textContent = '';
+        }
+        if (data.captcha) {
+          if (resetCaptchaImg) {
+            resetCaptchaImg.src = data.captcha.captcha_data_uri;
+          }
+          const tokenInput = document.querySelector('input[name=server_token]');
+          const deTextInput = document.querySelector('input[name=captcha_de_text]');
+          const captchaInput = document.querySelector('input[name=captcha]');
+          if (tokenInput) tokenInput.value = data.captcha.token;
+          if (deTextInput) deTextInput.value = data.captcha.captcha_de_text;
+          if (captchaInput) captchaInput.value = '';
+        }
+        if (resetLookupCard) {
+          resetLookupCard.hidden = false;
+          resetLookupCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    } catch (e) {
+      // Fall back to the plain post: the server-side reset still applies.
+      resetForm.submit();
+    }
+  });
+}

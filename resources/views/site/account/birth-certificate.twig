@@ -92,6 +92,14 @@
         </div>
     {% endif %}
 
+    {% if not manual %}
+        <form method="post" action="/birth-certificate" data-birth-reset class="mb-4">
+            <input type="hidden" name="_csrf" value="{{ csrf }}">
+            <input type="hidden" name="do" value="reset">
+            <button type="submit" class="btn btn-ghost btn-sm">{{ icon('refresh-cw', 'w-4 h-4') }} অন্য তথ্য আনুন</button>
+        </form>
+    {% endif %}
+
     {% include 'site/account/birth-certificate-form.twig' %}
 </div>
 
