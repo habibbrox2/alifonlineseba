@@ -138,7 +138,7 @@
                     </span>
 
                     <span x-cloak x-show="file" class="image-drop-preview">
-                        <img class="image-drop-img" :src="url" alt="নির্বাচিত ছবির প্রিভিউ">
+                        <template x-if="file"><img class="image-drop-img" :src="url" alt="নির্বাচিত ছবির প্রিভিউ"></template>
                         <span class="image-drop-meta">
                             <span class="image-drop-name" x-text="file ? file.name : ''"></span>
                             <span class="image-drop-size" x-text="file ? humanSize(file.size) : ''"></span>
