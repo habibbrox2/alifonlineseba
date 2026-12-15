@@ -125,7 +125,9 @@ final class BirthCertificateData
      * permanent-address lines are not typed inputs: they are composed from
      * the structured parts below (see {@see withComposedAddress()}). Parent
      * nationality is collected in English only; the Bangla spelling is
-     * defaulted when the certificate is normalised.
+     * defaulted when the certificate is normalised. Office and birthplace
+     * details are likewise collected in English only, while the address
+     * parts are collected per language and composed into the two lines.
      *
      * @var array<string, list<string>>
      */
@@ -136,15 +138,14 @@ final class BirthCertificateData
             'father_name_bn', 'father_name_en', 'father_nationality_en',
             'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
         ],
-        'জন্মস্থান তথ্য' => ['district_bn', 'district_en', 'country_bn', 'country_en'],
+        'জন্মস্থান তথ্য' => ['district_en', 'country_en'],
         'অফিস তথ্য' => [
-            'office_name_bn', 'office_name_en',
-            'union_office_bn', 'union_office_en',
-            'upazila_office_bn', 'upazila_office_en',
-            'district_office_bn', 'district_office_en',
+            'office_name_en', 'union_office_en',
+            'upazila_office_en', 'district_office_en',
         ],
         'ঠিকানা' => [
-            'village', 'post_office', 'ward_number', 'upazila',
+            'village_bn', 'village_en', 'post_office_bn', 'post_office_en',
+            'ward_number', 'upazila_bn', 'upazila_en',
         ],
     ];
 
@@ -179,22 +180,19 @@ final class BirthCertificateData
             'mother_name_en' => ['মাতার নাম (ইংরেজি)', 'text', true, ''],
             'mother_nationality_en' => ['মাতার জাতীয়তা (ইংরেজি)', 'text', false, 'Bangladeshi'],
 
-            'office_name_bn' => ['অফিসের নাম (বাংলা)', 'text', false, 'ইউনিয়ন পরিষদ'],
             'office_name_en' => ['অফিসের নাম (ইংরেজি)', 'text', false, 'Union Parishad'],
-            'union_office_bn' => ['ইউনিয়ন অফিস (বাংলা)', 'text', false, ''],
             'union_office_en' => ['ইউনিয়ন অফিস (ইংরেজি)', 'text', false, ''],
-            'upazila_office_bn' => ['উপজেলা অফিস (বাংলা)', 'text', false, ''],
             'upazila_office_en' => ['উপজেলা অফিস (ইংরেজি)', 'text', false, ''],
-            'district_office_bn' => ['জেলা অফিস (বাংলা)', 'text', false, ''],
             'district_office_en' => ['জেলা অফিস (ইংরেজি)', 'text', false, ''],
 
-            'village' => ['গ্রাম', 'text', true, ''],
-            'post_office' => ['ডাকঘর', 'text', true, ''],
+            'village_bn' => ['গ্রাম (বাংলা)', 'text', true, ''],
+            'village_en' => ['গ্রাম (ইংরেজি)', 'text', true, ''],
+            'post_office_bn' => ['ডাকঘর (বাংলা)', 'text', true, ''],
+            'post_office_en' => ['ডাকঘর (ইংরেজি)', 'text', true, ''],
             'ward_number' => ['ওয়ার্ড নং', 'text', false, ''],
-            'upazila' => ['উপজেলা', 'text', true, ''],
-            'country_bn' => ['দেশ (বাংলা)', 'text', false, 'বাংলাদেশ'],
+            'upazila_bn' => ['উপজেলা (বাংলা)', 'text', true, ''],
+            'upazila_en' => ['উপজেলা (ইংরেজি)', 'text', true, ''],
             'country_en' => ['দেশ (ইংরেজি)', 'text', false, 'Bangladesh'],
-            'district_bn' => ['জেলা (বাংলা)', 'text', true, ''],
             'district_en' => ['জেলা (ইংরেজি)', 'text', true, ''],
         ];
 
@@ -292,18 +290,18 @@ final class BirthCertificateData
         $ward = $part('ward_number');
 
         $bn = array_values(array_filter([
-            $part('village'),
-            $part('post_office'),
+            $part('village_bn'),
+            $part('post_office_bn'),
             $ward !== '' ? 'ওয়ার্ড নং ' . $ward : '',
-            $part('upazila'),
-            $part('district_bn'),
+            $part('upazila_bn'),
+            $part('district_en'),
         ], static fn (string $item): bool => $item !== ''));
 
         $en = array_values(array_filter([
-            $part('village'),
-            $part('post_office'),
+            $part('village_en'),
+            $part('post_office_en'),
             $ward !== '' ? 'Ward No ' . $ward : '',
-            $part('upazila'),
+            $part('upazila_en'),
             $part('district_en'),
         ], static fn (string $item): bool => $item !== ''));
 
@@ -373,8 +371,8 @@ final class BirthCertificateData
             );
         }
 
-        $districtBn = self::text($input, 'district_bn') ?: 'ঢাকা';
         $districtEn = self::text($input, 'district_en') ?: 'Dhaka';
+        $districtBn = self::text($input, 'district_bn') ?: $districtEn;
         $upazilaBn = self::text($input, 'upazila_office_bn');
         $upazilaEn = self::text($input, 'upazila_office_en');
         $unionBn = self::text($input, 'union_office_bn');
@@ -482,6 +480,8 @@ final class BirthCertificateData
             'union_office_bn' => $unionBn,
             'union_office_en' => $unionEn,
             'upazila' => $upazilaEn,
+            'upazila_bn' => $upazilaEn,
+            'upazila_en' => $upazilaEn,
             'permanent_address_bn' => $addressBn,
             'permanent_address_en' => $addressEn,
         ];
