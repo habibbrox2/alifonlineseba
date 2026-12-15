@@ -203,6 +203,32 @@
     @apply mt-1.5 text-xs text-neutral-500;
   }
 
+  /* Toggle switch that reveals optional form fields (e.g. the verify
+     key/link on the certificate form). The checkbox stays the real,
+     keyboard-operable control; track and knob are presentation only. */
+  .switch-field {
+    @apply relative inline-flex cursor-pointer items-center;
+  }
+  .switch-field input {
+    @apply sr-only;
+  }
+  .switch-track {
+    @apply relative block h-6 w-11 rounded-full bg-neutral-300 transition-colors;
+  }
+  .switch-track::after {
+    content: '';
+    @apply absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform;
+  }
+  .switch-field input:checked + .switch-track {
+    @apply bg-primary-600;
+  }
+  .switch-field input:checked + .switch-track::after {
+    @apply translate-x-5;
+  }
+  .switch-field input:focus-visible + .switch-track {
+    @apply outline-none ring-2 ring-primary-500 ring-offset-2;
+  }
+
   /* Date field — the DD-MM-YYYY row, driven by resources/js/date-field.js.
 
      The wrapper is the positioning context for two overlays: the calendar
