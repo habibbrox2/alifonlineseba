@@ -71,6 +71,9 @@ final readonly class BirthCertificateAction
                 'reset' => $manual
                     ? new Response(302, ['Location' => '/birth-certificate/manual'])
                     : $this->resetLookup($ajax),
+                'refresh_captcha' => $manual
+                    ? new Response(302, ['Location' => '/birth-certificate/manual'])
+                    : $this->refreshCaptcha($ajax),
                 'submit' => $this->submit($input, $identity, $request, $manual),
                 default => new Response(302, ['Location' => $manual ? '/birth-certificate/manual' : '/birth-certificate']),
             };
@@ -187,6 +190,35 @@ final readonly class BirthCertificateAction
         }
 
         return new Response(302, ['Location' => '/birth-certificate']);
+    }
+
+    /**
+     * A fresh captcha for the lookup card, fetched over AJAX so refreshing
+     * the image never reloads the page (typed UBRN/date stay put). Without
+     * JavaScript the same request is a plain post back to the lookup step,
+     * which re-renders with a new captcha.
+     */
+    private function refreshCaptcha(bool $ajax): ResponseInterface
+    {
+        if (!$ajax) {
+            return new Response(302, ['Location' => '/birth-certificate']);
+        }
+
+        try {
+            $payload = [
+                'ok' => true,
+                'errors' => [],
+                'captcha' => $this->bdris->initBirthCaptcha($this->sessionId()),
+            ];
+        } catch (\Throwable $e) {
+            $payload = ['ok' => false, 'errors' => [$e->getMessage()], 'captcha' => null];
+        }
+
+        return new Response(
+            200,
+            ['Content-Type' => 'application/json'],
+            json_encode($payload, JSON_UNESCAPED_UNICODE) ?: '{}',
+        );
     }
 
     private function submit(array $input, Identity $identity, ServerRequestInterface $request, bool $manual): ResponseInterface

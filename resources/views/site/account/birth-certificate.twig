@@ -73,7 +73,7 @@
                             {{ icon('loader-circle', 'w-4 h-4 animate-spin') }} BDRIS থেকে আনা হচ্ছে…
                         </span>
                     </button>
-                    <a href="/birth-certificate" class="btn btn-ghost btn-sm">{{ icon('refresh-cw', 'w-4 h-4') }} নতুন ক্যাপচা</a>
+                    <button type="submit" name="do" value="refresh_captcha" class="btn btn-ghost btn-sm" data-captcha-refresh title="পেজ রিলোড না করে নতুন ক্যাপচা আনুন">{{ icon('refresh-cw', 'w-4 h-4') }} নতুন ক্যাপচা</button>
                 </div>
             </form>
         {% endif %}
