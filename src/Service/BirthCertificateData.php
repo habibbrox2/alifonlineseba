@@ -98,7 +98,9 @@ final class BirthCertificateData
      * Required answers, and the label used in the error.
      *
      * Kept here rather than in the provider because the BDRIS admin form
-     * validates the same set before it renders a certificate.
+     * validates the same set before it renders a certificate. The Bangla
+     * district is not required input: it is derived from the English one
+     * when the certificate is normalised.
      */
     public const REQUIRED = [
         'name_bn' => 'নাম (বাংলা)',
@@ -109,7 +111,6 @@ final class BirthCertificateData
         'father_name_en' => 'পিতার নাম (ইংরেজি)',
         'mother_name_bn' => 'মাতার নাম (বাংলা)',
         'mother_name_en' => 'মাতার নাম (ইংরেজি)',
-        'district_bn' => 'জেলা (বাংলা)',
         'district_en' => 'জেলা (ইংরেজি)',
         'permanent_address_bn' => 'স্থায়ী ঠিকানা (বাংলা)',
         'permanent_address_en' => 'স্থায়ী ঠিকানা (ইংরেজি)',
