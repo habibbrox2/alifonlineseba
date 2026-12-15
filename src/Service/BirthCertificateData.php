@@ -238,16 +238,16 @@ final class BirthCertificateData
             'upazila_office_en' => ['উপজেলা অফিস (ইংরেজি)', 'text', false, ''],
             'district_office_en' => ['জেলা অফিস (ইংরেজি)', 'text', false, ''],
 
-            'village_bn' => ['গ্রাম (বাংলা)', 'text', true, ''],
-            'village_en' => ['গ্রাম (ইংরেজি)', 'text', true, ''],
-            'post_office_bn' => ['ডাকঘর (বাংলা)', 'text', true, ''],
-            'post_office_en' => ['ডাকঘর (ইংরেজি)', 'text', true, ''],
-            'ward_number' => ['ওয়ার্ড নং', 'text', false, ''],
-            'upazila_bn' => ['উপজেলা (বাংলা)', 'text', true, ''],
-            'upazila_en' => ['উপজেলা (ইংরেজি)', 'text', true, ''],
+            'village_bn' => ['গ্রাম (বাংলা)', 'text', true, 'বিরুলিয়া'],
+            'village_en' => ['গ্রাম (ইংরেজি)', 'text', true, 'Birulia'],
+            'post_office_bn' => ['ডাকঘর (বাংলা)', 'text', true, 'সাভার'],
+            'post_office_en' => ['ডাকঘর (ইংরেজি)', 'text', true, 'Savar'],
+            'ward_number' => ['ওয়ার্ড নং', 'text', false, '৫'],
+            'upazila_bn' => ['উপজেলা (বাংলা)', 'text', true, 'সাভার'],
+            'upazila_en' => ['উপজেলা (ইংরেজি)', 'text', true, 'Savar'],
             'country_en' => ['দেশ (ইংরেজি)', 'text', false, 'Bangladesh'],
-            'district_bn' => ['জেলা (বাংলা)', 'text', true, ''],
-            'district_en' => ['জেলা (ইংরেজি)', 'text', true, ''],
+            'district_bn' => ['জেলা (বাংলা)', 'text', true, 'ঢাকা'],
+            'district_en' => ['জেলা (ইংরেজি)', 'text', true, 'Dhaka'],
         ];
 
         $fields = [];
