@@ -185,14 +185,20 @@ final class BirthCertificateData
             'father_name_bn', 'father_name_en', 'father_nationality_en',
             'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
         ],
-        'জন্মস্থান তথ্য' => ['district_en', 'country_en'],
+        'জন্মস্থান তথ্য' => ['country_en'],
         'অফিস তথ্য' => [
             'office_name_en', 'union_office_en',
             'upazila_office_en', 'district_office_en',
         ],
+        // Bangla and English spellings sit side by side, one pair per row;
+        // the ward number closes the section on a row of its own. The
+        // district pair lives here (not under birthplace) because these
+        // slots are also what the composed address lines print; the
+        // birthplace lines read the same values.
         'ঠিকানা' => [
             'village_bn', 'village_en', 'post_office_bn', 'post_office_en',
-            'ward_number', 'upazila_bn', 'upazila_en', 'district_bn',
+            'upazila_bn', 'upazila_en', 'district_bn', 'district_en',
+            'ward_number',
         ],
     ];
 

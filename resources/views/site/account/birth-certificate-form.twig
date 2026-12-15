@@ -57,6 +57,13 @@
                         <div x-show="showVerify" x-cloak>
                             {% include 'components/form-row.twig' with { field: field } %}
                         </div>
+                    {% elseif field.name == 'ward_number' or group == 'জন্মস্থান তথ্য' %}
+                        {# The ward number closes the address section and the
+                           birthplace section holds only the country: both
+                           take the full row instead of leaving a gap. #}
+                        <div class="sm:col-span-2">
+                            {% include 'components/form-row.twig' with { field: field } %}
+                        </div>
                     {% else %}
                         {% include 'components/form-row.twig' with { field: field } %}
                     {% endif %}
