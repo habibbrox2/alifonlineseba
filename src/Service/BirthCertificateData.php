@@ -120,6 +120,7 @@ final class BirthCertificateData
         'father_name_en' => 'পিতার নাম (ইংরেজি)',
         'mother_name_bn' => 'মাতার নাম (বাংলা)',
         'mother_name_en' => 'মাতার নাম (ইংরেজি)',
+        'district_bn' => 'জেলা (বাংলা)',
         'district_en' => 'জেলা (ইংরেজি)',
         'permanent_address_bn' => 'স্থায়ী ঠিকানা (বাংলা)',
         'permanent_address_en' => 'স্থায়ী ঠিকানা (ইংরেজি)',
@@ -155,7 +156,7 @@ final class BirthCertificateData
         ],
         'ঠিকানা' => [
             'village_bn', 'village_en', 'post_office_bn', 'post_office_en',
-            'ward_number', 'upazila_bn', 'upazila_en',
+            'ward_number', 'upazila_bn', 'upazila_en', 'district_bn',
         ],
     ];
 
@@ -203,6 +204,7 @@ final class BirthCertificateData
             'upazila_bn' => ['উপজেলা (বাংলা)', 'text', true, ''],
             'upazila_en' => ['উপজেলা (ইংরেজি)', 'text', true, ''],
             'country_en' => ['দেশ (ইংরেজি)', 'text', false, 'Bangladesh'],
+            'district_bn' => ['জেলা (বাংলা)', 'text', true, ''],
             'district_en' => ['জেলা (ইংরেজি)', 'text', true, ''],
         ];
 
@@ -280,6 +282,10 @@ final class BirthCertificateData
             }
         }
 
+        // One district answer fills every district field (birthplace,
+        // office and address districts are the same place typed thrice).
+        $values = self::withDistrictFilled($values);
+
         return $values;
     }
 
@@ -304,7 +310,7 @@ final class BirthCertificateData
             $part('post_office_bn'),
             $ward !== '' ? 'ওয়ার্ড নং ' . $ward : '',
             $part('upazila_bn'),
-            $part('district_en'),
+            $part('district_bn') !== '' ? $part('district_bn') : $part('district_en'),
         ], static fn (string $item): bool => $item !== ''));
 
         $en = array_values(array_filter([
@@ -333,8 +339,10 @@ final class BirthCertificateData
     public static function validate(array $input): array
     {
         // Derive the sex pair first so either spelling (or the legacy
-        // single `sex`) satisfies the Bangla required check.
+        // single `sex`) satisfies the Bangla required check; likewise one
+        // district answer fills every district slot before it is judged.
         $input = array_merge($input, self::sexPair($input));
+        $input = self::withDistrictFilled($input);
 
         $errors = [];
 
@@ -618,6 +626,33 @@ final class BirthCertificateData
         }
 
         return ['sex_bn' => $sexBn, 'sex_en' => $sexEn];
+    }
+
+    /**
+     * Fill every empty district slot from whichever district answer arrived.
+     *
+     * @param array<string, mixed> $values
+     * @return array<string, mixed>
+     */
+    private static function withDistrictFilled(array $values): array
+    {
+        $known = '';
+        foreach (['district_bn', 'district_en', 'district_office_en'] as $field) {
+            $known = trim((string) ($values[$field] ?? ''));
+            if ($known !== '') {
+                break;
+            }
+        }
+
+        if ($known !== '') {
+            foreach (['district_bn', 'district_en', 'district_office_en'] as $field) {
+                if (trim((string) ($values[$field] ?? '')) === '') {
+                    $values[$field] = $known;
+                }
+            }
+        }
+
+        return $values;
     }
 
     /** The Bangla spelling of an English sex word, or '' when unknown. */

@@ -221,7 +221,7 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
         'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
         'district_office_en', 'upazila_office_en',
         'union_office_en', 'office_name_en',
-        'country_en', 'district_en',
+        'country_en', 'district_en', 'district_bn',
         'verify_key', 'verify_link',
     ];
 
@@ -275,5 +275,23 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
 
         assertSame('নতুন নাম', $values['name_bn']);
         assertSame('মিরপুর', $values['village_bn']);
+    }
+
+    public function testPrefillFillsEveryDistrictFieldFromOneAnswer(): void
+    {
+        $fromRecord = BirthCertificateData::prefill([
+            'registration_number' => '20012611471127204',
+            'district_en' => 'Dhaka',
+        ]);
+
+        assertSame('Dhaka', $fromRecord['district_en']);
+        assertSame('Dhaka', $fromRecord['district_office_en']);
+        assertSame('Dhaka', $fromRecord['district_bn']);
+
+        $fromPosted = BirthCertificateData::prefill([], ['district_office_en' => 'Savar']);
+
+        assertSame('Savar', $fromPosted['district_en']);
+        assertSame('Savar', $fromPosted['district_office_en']);
+        assertSame('Savar', $fromPosted['district_bn']);
     }
 }
