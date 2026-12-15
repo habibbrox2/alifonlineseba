@@ -187,14 +187,15 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
      * form. The source form's permanent-address textareas are deliberately
      * not inputs here: the printed lines are composed from the structured
      * village/post-office/upazila/district parts instead of being typed.
+     * Parent nationality is likewise collected in English only.
      *
      * @var string[]
      */
     private const SOURCE_FORM_FIELDS = [
         'registration_number', 'date_of_registration', 'date_of_issuance',
         'name_bn', 'name_en', 'birth_date', 'sex',
-        'father_name_bn', 'father_name_en', 'father_nationality_en', 'father_nationality_bn',
-        'mother_name_bn', 'mother_name_en', 'mother_nationality_en', 'mother_nationality_bn',
+        'father_name_bn', 'father_name_en', 'father_nationality_en',
+        'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
         'district_office_en', 'district_office_bn', 'upazila_office_en', 'upazila_office_bn',
         'union_office_en', 'union_office_bn', 'office_name_en', 'office_name_bn',
         'country_en', 'country_bn', 'district_en', 'district_bn',

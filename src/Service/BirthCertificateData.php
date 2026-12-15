@@ -123,15 +123,20 @@ final class BirthCertificateData
      * project has no district/upazila tables to drive those selects, so both
      * spellings are plain text and both reach the printed certificate. The
      * permanent-address lines are not typed inputs: they are composed from
-     * the structured parts below (see {@see withComposedAddress()}).
+     * the structured parts below (see {@see withComposedAddress()}). Parent
+     * nationality is collected in English only; the Bangla spelling is
+     * defaulted when the certificate is normalised.
      *
      * @var array<string, list<string>>
      */
     public const FORM_GROUPS = [
         'নিবন্ধন তথ্য' => ['registration_number', 'date_of_registration', 'date_of_issuance', 'verify_key', 'verify_link'],
         'ব্যক্তিগত তথ্য' => ['name_bn', 'name_en', 'birth_date', 'sex'],
-        'পিতার তথ্য' => ['father_name_bn', 'father_name_en', 'father_nationality_bn', 'father_nationality_en'],
-        'মাতার তথ্য' => ['mother_name_bn', 'mother_name_en', 'mother_nationality_bn', 'mother_nationality_en'],
+        'পিতা ও মাতার তথ্য' => [
+            'father_name_bn', 'father_name_en', 'father_nationality_en',
+            'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
+        ],
+        'জন্মস্থান তথ্য' => ['district_bn', 'district_en', 'country_bn', 'country_en'],
         'অফিস তথ্য' => [
             'office_name_bn', 'office_name_en',
             'union_office_bn', 'union_office_en',
@@ -140,8 +145,6 @@ final class BirthCertificateData
         ],
         'ঠিকানা' => [
             'village', 'post_office', 'ward_number', 'upazila',
-            'district_bn', 'district_en',
-            'country_bn', 'country_en',
         ],
     ];
 
@@ -170,12 +173,10 @@ final class BirthCertificateData
 
             'father_name_bn' => ['পিতার নাম (বাংলা)', 'text', true, ''],
             'father_name_en' => ['পিতার নাম (ইংরেজি)', 'text', true, ''],
-            'father_nationality_bn' => ['পিতার জাতীয়তা (বাংলা)', 'text', false, 'বাংলাদেশী'],
             'father_nationality_en' => ['পিতার জাতীয়তা (ইংরেজি)', 'text', false, 'Bangladeshi'],
 
             'mother_name_bn' => ['মাতার নাম (বাংলা)', 'text', true, ''],
             'mother_name_en' => ['মাতার নাম (ইংরেজি)', 'text', true, ''],
-            'mother_nationality_bn' => ['মাতার জাতীয়তা (বাংলা)', 'text', false, 'বাংলাদেশী'],
             'mother_nationality_en' => ['মাতার জাতীয়তা (ইংরেজি)', 'text', false, 'Bangladeshi'],
 
             'office_name_bn' => ['অফিসের নাম (বাংলা)', 'text', false, 'ইউনিয়ন পরিষদ'],

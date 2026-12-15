@@ -100,9 +100,9 @@
         {% for group, items in groups %}
             <section class="card p-4 sm:p-6">
                 <h2 class="mb-4 flex items-center gap-2 text-base font-bold text-neutral-900">
-                    {{ icon(group starts with 'ঠিকানা' ? 'map-pin' : 'file-text', 'w-4 h-4 text-primary-600') }} {{ group }}
+                    {{ icon(group starts with 'ঠিকানা' or group starts with 'জন্মস্থান' ? 'map-pin' : 'file-text', 'w-4 h-4 text-primary-600') }} {{ group }}
                 </h2>
-                <div class="grid gap-5 sm:grid-cols-2">
+                <div class="grid gap-5 {{ group == 'পিতা ও মাতার তথ্য' ? 'sm:grid-cols-3' : 'sm:grid-cols-2' }}">
                     {% for field in items %}
                         {% include 'components/form-row.twig' with { field: field } %}
                     {% endfor %}
