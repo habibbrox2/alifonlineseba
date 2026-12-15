@@ -65,13 +65,15 @@ final readonly class AdminBdrisAction
         }
 
         if ($request->getMethod() === 'POST') {
-            return $this->handlePost((array) $request->getParsedBody(), $identity);
+            $ajax = $request->getHeaderLine('X-Requested-With') === 'XMLHttpRequest';
+
+            return $this->handlePost((array) $request->getParsedBody(), $identity, $ajax);
         }
 
         return $this->renderPage($request);
     }
 
-    private function handlePost(array $input, Identity $identity): ResponseInterface
+    private function handlePost(array $input, Identity $identity, bool $ajax): ResponseInterface
     {
         $do = (string) ($input['do'] ?? '');
         $orderId = (int) ($input['order_id'] ?? 0);
@@ -93,6 +95,10 @@ final readonly class AdminBdrisAction
 
         if ($do === 'demo') {
             return $this->loadDemo($orderId, $identity);
+        }
+
+        if ($do === 'refresh_captcha') {
+            return $this->refreshCaptcha($ajax, $back);
         }
 
         // Anything else is a lookup attempt. A captcha is single-use, so the
@@ -338,6 +344,36 @@ final readonly class AdminBdrisAction
             'upazila_en' => 'Savar',
             'district_en' => 'Dhaka',
         ];
+    }
+
+    /**
+     * A fresh captcha for the lookup form, fetched over AJAX so refreshing
+     * the image never reloads the page (typed UBRN/date stay put, and an
+     * order context keeps its `order_id`). Without JavaScript the same
+     * request is a plain post back to this page, which re-renders with a
+     * new captcha — the old reload link's behaviour.
+     */
+    private function refreshCaptcha(bool $ajax, string $back): ResponseInterface
+    {
+        if (!$ajax) {
+            return new Response(302, ['Location' => $back]);
+        }
+
+        try {
+            $payload = [
+                'ok' => true,
+                'errors' => [],
+                'captcha' => $this->bdris->initBirthCaptcha($this->sessionId()),
+            ];
+        } catch (\Throwable $e) {
+            $payload = ['ok' => false, 'errors' => [$e->getMessage()], 'captcha' => null];
+        }
+
+        return new Response(
+            200,
+            ['Content-Type' => 'application/json'],
+            json_encode($payload, JSON_UNESCAPED_UNICODE) ?: '{}',
+        );
     }
 
     private function renderPage(ServerRequestInterface $request): ResponseInterface
