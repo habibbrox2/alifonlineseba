@@ -59,7 +59,7 @@ final class MockNidMakeService implements ServiceProviderInterface
     {
         return [
             new ServiceField('nid_number', 'আইডি নম্বর', 'text', true, '১০ বা ১৩ ডিজিট', 'ডেমো মোড: যেকোনো ১০/১৩ ডিজিটের নম্বর চলবে'),
-            new ServiceField('pin', 'পিন নম্বর', 'text', true, '১৭ ডিজিট', 'খালি রাখলেও চলবে'),
+            new ServiceField('pin', 'পিন নম্বর', 'text', false, '১৭ ডিজিট', 'খালি রাখলেও চলবে'),
             new ServiceField('name_bangla', 'নাম (বাংলা)', 'text', true, 'যেমন: ছালেহা বেগম'),
             new ServiceField('name_english', 'নাম (ইংরেজি)', 'text', true, 'যেমন: Saleha Begum'),
             new ServiceField('date_of_birth', 'জন্ম তারিখ', 'date', true),
@@ -70,8 +70,8 @@ final class MockNidMakeService implements ServiceProviderInterface
             new ServiceField('blood_group', 'রক্তের গ্রুপ', 'text', true, 'যেমন: B+', 'A+, B+, O+, AB+ ইত্যাদি'),
             new ServiceField('issue_date', 'ইস্যু তারিখ', 'date', true),
             new ServiceField('full_address', 'ঠিকানা', 'textarea', true, '', 'বাসা/হোল্ডিং, গ্রাম/রাস্তা, মৌজা, ডাকঘর ও পোস্ট কোড, উপজেলা, জেলা, বিভাগ'),
-            new ServiceField('photo', 'আইডি ফটো', 'image', true, '', 'কার্ডের মতো সোজা ও পরিষ্কার ছবি। ছবিটি স্বয়ংক্রিয়ভাবে ১০০ KB-এর মধ্যে ছোট করা হবে। ছবি না দিলেও অর্ডার চলবে — ডেমো মোডে কোনো ছবিই যাচাই করা হয় না।', self::PHOTO_MAX_BYTES),
-            new ServiceField('signature', 'আইডি সাক্ষর', 'image', true, '', 'কার্ডের নিচে থাকা স্বাক্ষর। ছবিটি স্বয়ংক্রিয়ভাবে ৪০ KB-এর মধ্যে ছোট করা হবে। ছবি না দিলেও অর্ডার চলবে।', self::SIGNATURE_MAX_BYTES),
+            new ServiceField('photo', 'আইডি ফটো', 'image', false, '', 'কার্ডের মতো সোজা ও পরিষ্কার ছবি। ছবিটি স্বয়ংক্রিয়ভাবে ১০০ KB-এর মধ্যে ছোট করা হবে। ছবি না দিলেও অর্ডার চলবে — ডেমো মোডে কোনো ছবিই যাচাই করা হয় না।', self::PHOTO_MAX_BYTES),
+            new ServiceField('signature', 'আইডি সাক্ষর', 'image', false, '', 'কার্ডের নিচে থাকা স্বাক্ষর। ছবিটি স্বয়ংক্রিয়ভাবে ৪০ KB-এর মধ্যে ছোট করা হবে। ছবি না দিলেও অর্ডার চলবে।', self::SIGNATURE_MAX_BYTES),
         ];
     }
 
