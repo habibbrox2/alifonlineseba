@@ -9,14 +9,15 @@ use DOMXPath;
 use RuntimeException;
 
 /**
- * Client for the government birth-registration verification portal
- * (everify.bdris.gov.bd).
+ * Client for the government birth- and death-registration verification
+ * portal (everify.bdris.gov.bd).
  *
  * The portal guards its search with a captcha, so this cannot run unattended:
- * {@see initBirthCaptcha()} fetches the page, its hidden token and the captcha
- * image, a person reads the image, and {@see fetchBirth()} posts the answer
- * back with the same session cookies. That is why the only caller is the
- * operator tool under /admin, never a customer-facing provider.
+ * {@see initBirthCaptcha()} and {@see initDeathCaptcha()} fetch the page, its
+ * hidden token and the captcha image, a person reads the image, and
+ * {@see fetchBirth()} / {@see fetchDeath()} post the answer back with the
+ * same session cookies. That is why the only caller is the operator tool
+ * under /admin, never a customer-facing provider.
  *
  * The portal has no API and no documentation; the two endpoints and the table
  * layout parsed here are what its own pages use. Everything is therefore
@@ -48,7 +49,7 @@ final class BdrisClient
     }
 
     /**
-     * Load the verification page and return what the form needs to show it.
+     * Load the birth verification page and return what the form needs.
      *
      * @return array{token: string, captcha_de_text: string, captcha_data_uri: string}
      *
@@ -56,10 +57,30 @@ final class BdrisClient
      */
     public function initBirthCaptcha(string $sessionId): array
     {
+        return $this->initCaptcha($sessionId, '/UBRNVerification', 'জন্ম নিবন্ধন');
+    }
+
+    /**
+     * Load the death verification page and return what the form needs.
+     *
+     * @return array{token: string, captcha_de_text: string, captcha_data_uri: string}
+     *
+     * @throws RuntimeException when the portal cannot be read
+     */
+    public function initDeathCaptcha(string $sessionId): array
+    {
+        return $this->initCaptcha($sessionId, '/UDRNVerification', 'মৃত্যু নিবন্ধন');
+    }
+
+    /**
+     * @return array{token: string, captcha_de_text: string, captcha_data_uri: string}
+     */
+    private function initCaptcha(string $sessionId, string $path, string $label): array
+    {
         $cookie = $this->cookieFile($sessionId);
-        $html = $this->curlGet(self::BASE_URL . '/UBRNVerification', $cookie);
+        $html = $this->curlGet(self::BASE_URL . $path, $cookie);
         if ($html === '') {
-            throw new RuntimeException('জন্ম নিবন্ধন যাচাই পেজ খোলা যায়নি।');
+            throw new RuntimeException($label . ' যাচাই পেজ খোলা যায়নি।');
         }
 
         $xp = self::xpath($html);
@@ -73,7 +94,7 @@ final class BdrisClient
         $image = $this->curlGet(
             self::BASE_URL . '/DefaultCaptcha/Generate?t=' . rawurlencode($captchaDeText),
             $cookie,
-            self::BASE_URL . '/UBRNVerification',
+            self::BASE_URL . $path,
         );
         if ($image === '') {
             throw new RuntimeException('ক্যাপচা ছবি আনা যায়নি।');
@@ -103,7 +124,7 @@ final class BdrisClient
         string $token,
         string $captchaDeText,
     ): array {
-        $html = $this->curlPost(
+        $html = $this->curlPostMultipart(
             self::BASE_URL . '/UBRNVerification/Search',
             [
                 '__RequestVerificationToken' => $token,
@@ -119,6 +140,47 @@ final class BdrisClient
         $parsed = self::parseBirthHtml($html);
         if (($parsed['registration_number'] ?? '') === '') {
             throw new RuntimeException(self::failureMessage($html));
+        }
+
+        return $parsed;
+    }
+
+    /**
+     * Post the UDRN, date of death and captcha answer, and parse the record.
+     *
+     * The death form reuses the birth form's field names (UBRN/BirthDate) on
+     * its own endpoint; that is the portal's doing, not a typo here.
+     *
+     * @param string $deathDate `Y-m-d`
+     * @return array<string, string> parsed death fields
+     *
+     * @throws RuntimeException when the portal rejects the captcha or the
+     *                          response cannot be parsed
+     */
+    public function fetchDeath(
+        string $sessionId,
+        string $udrn,
+        string $deathDate,
+        string $captcha,
+        string $token,
+        string $captchaDeText,
+    ): array {
+        $html = $this->curlPost(
+            self::BASE_URL . '/UDRNVerification/Search',
+            [
+                '__RequestVerificationToken' => $token,
+                'UBRN' => $udrn,
+                'BirthDate' => $deathDate,
+                'CaptchaDeText' => $captchaDeText,
+                'CaptchaInputText' => $captcha,
+            ],
+            $this->cookieFile($sessionId),
+            self::BASE_URL . '/UDRNVerification',
+        );
+
+        $parsed = self::parseDeathHtml($html);
+        if (($parsed['registration_number'] ?? '') === '') {
+            throw new RuntimeException(self::deathFailureMessage($html));
         }
 
         return $parsed;
@@ -171,6 +233,18 @@ final class BdrisClient
         }
 
         return 'জন্ম তথ্য পাওয়া যায়নি — নম্বর ও জন্মতারিখ মিলিয়ে আবার চেষ্টা করুন।';
+    }
+
+    /** A Bengali reason for a death lookup that produced no record. */
+    private static function deathFailureMessage(string $html): string
+    {
+        $messages = strtolower(implode(' ', self::validationMessages($html)));
+
+        if (str_contains($messages, 'captcha')) {
+            return 'ক্যাপচা সঠিক নয় বা মেয়াদোত্তীর্ণ হয়েছে — নতুন ক্যাপচা দিয়ে আবার চেষ্টা করুন।';
+        }
+
+        return 'মৃত্যু তথ্য পাওয়া যায়নি — নম্বর ও মৃত্যুর তারিখ মিলিয়ে আবার চেষ্টা করুন।';
     }
 
     /**
@@ -275,6 +349,79 @@ final class BdrisClient
     }
 
     /**
+     * Pull the death fields out of the portal's result page.
+     *
+     * Unlike the birth result, the death page wraps everything in a
+     * `boxshadow` table: a header span carries the number and the date of
+     * death in bold, and the details table hangs inside it. An English value
+     * the portal leaves blank falls back to the Bangla one.
+     *
+     * @return array<string, string>
+     */
+    public static function parseDeathHtml(string $html): array
+    {
+        if (trim($html) === '') {
+            return [];
+        }
+
+        $xp = self::xpath($html);
+
+        $info = $xp->query('//table[contains(@class,"boxshadow")]//span[contains(text(),"Death registration number")]');
+        if ($info === false || $info->length === 0) {
+            return [];
+        }
+
+        $fields = [];
+        $spanHtml = $info->item(0)->ownerDocument?->saveHTML($info->item(0)) ?? '';
+
+        if (preg_match('/<b>(\d+)<\/b>/', $spanHtml, $m)) {
+            $fields['registration_number'] = preg_replace('/\D/', '', $m[1]) ?? '';
+        }
+        if (preg_match('/Date of Death is\s*<b>([^<]+)<\/b>/i', $spanHtml, $m)) {
+            $fields['death_date'] = self::isoDate(trim($m[1]));
+        }
+
+        $rows = $xp->query('//table[contains(@class,"boxshadow")]//table[contains(@class,"table")]//tr');
+        if ($rows !== false) {
+            foreach ($rows as $tr) {
+                $tds = $tr->getElementsByTagName('td');
+                if ($tds->length !== 4 || $tds->item(0)?->getAttribute('colspan')) {
+                    continue;
+                }
+
+                $label = strtolower(trim((string) $tds->item(2)->textContent));
+                $label = str_replace(["'", '’'], '', $label);
+                $valueBn = trim((string) $tds->item(1)->textContent);
+                $valueEn = trim((string) $tds->item(3)->textContent);
+                if ($valueEn === '') {
+                    $valueEn = $valueBn;
+                }
+
+                switch ($label) {
+                    case 'name of dead person':
+                        $fields['name_en'] = $valueEn;
+                        $fields['name_bn'] = $valueBn;
+                        break;
+                    case 'place of death':
+                        $fields['place_of_death_en'] = $valueEn;
+                        $fields['place_of_death_bn'] = $valueBn;
+                        break;
+                    case 'father name':
+                        $fields['father_name_en'] = $valueEn;
+                        $fields['father_name_bn'] = $valueBn;
+                        break;
+                    case 'mother name':
+                        $fields['mother_name_en'] = $valueEn;
+                        $fields['mother_name_bn'] = $valueBn;
+                        break;
+                }
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
      * GET a page, keeping cookies in the session's jar.
      *
      * @return string body, or '' on a transport/HTTP failure
@@ -307,8 +454,40 @@ final class BdrisClient
         return (string) $body;
     }
 
+    /**
+     * POST a multipart/form-data body with the same cookie jar.
+     *
+     * The portal's own birth search form posts multipart, and that is the
+     * shape its endpoint answers reliably, so the body is built by hand
+     * exactly like the browser's.
+     *
+     * @param array<string, string> $fields
+     */
+    private function curlPostMultipart(string $url, array $fields, string $cookieFile, ?string $referer = null): string
+    {
+        $boundary = '----WebKitFormBoundary' . bin2hex(random_bytes(8));
+        $eol = "\r\n";
+        $body = '';
+        foreach ($fields as $name => $value) {
+            $body .= "--{$boundary}{$eol}Content-Disposition: form-data; name=\"{$name}\"{$eol}{$eol}{$value}{$eol}";
+        }
+        $body .= "--{$boundary}--{$eol}";
+
+        $handle = $this->handle($url, $cookieFile, $referer, [
+            'Content-Type: multipart/form-data; boundary=' . $boundary,
+            'Content-Length: ' . strlen($body),
+        ]);
+        curl_setopt($handle, CURLOPT_POST, true);
+        curl_setopt($handle, CURLOPT_POSTFIELDS, $body);
+        $response = curl_exec($handle);
+        $this->assertResult($handle, $response);
+        @chmod($cookieFile, 0o600);
+
+        return (string) $response;
+    }
+
     /** @return \CurlHandle */
-    private function handle(string $url, string $cookieFile, ?string $referer)
+    private function handle(string $url, string $cookieFile, ?string $referer, array $extraHeaders = [])
     {
         if (!function_exists('curl_init')) {
             throw new RuntimeException('সার্ভারে cURL ইনস্টল করা নেই — BDRIS সংযোগ সম্ভব নয়।');
@@ -330,11 +509,11 @@ final class BdrisClient
             CURLOPT_COOKIEFILE => $cookieFile,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_HTTPHEADER => [
+            CURLOPT_HTTPHEADER => array_merge([
                 'Origin: ' . self::BASE_URL,
                 'Referer: ' . ($referer ?? self::BASE_URL . '/'),
                 'User-Agent: ' . self::USER_AGENT,
-            ],
+            ], $extraHeaders),
         ]);
 
         return $handle;

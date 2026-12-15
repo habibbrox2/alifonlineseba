@@ -45,6 +45,30 @@ final class BdrisClientTest extends \Codeception\Test\Unit
     public function testEmptyMarkupIsHandled(): void
     {
         assertSame([], BdrisClient::parseBirthHtml(''));
+        assertSame([], BdrisClient::parseDeathHtml(''));
+    }
+
+    public function testTheDeathResultIsParsedIntoFields(): void
+    {
+        $fields = BdrisClient::parseDeathHtml(self::deathFixture());
+
+        assertSame('19902611471127205', $fields['registration_number']);
+        assertSame('2020-03-15', $fields['death_date']);
+        assertSame('Sumaiya Akter', $fields['name_en']);
+        assertSame('সুমাইয়া আক্তার', $fields['name_bn']);
+        assertSame('Dhaka', $fields['place_of_death_en']);
+        assertSame('ঢাকা', $fields['place_of_death_bn']);
+        // The portal left the father's English name blank: the Bangla one stands in.
+        assertSame('আব্দুল করিম', $fields['father_name_en']);
+        assertSame('আব্দুল করিম', $fields['father_name_bn']);
+        assertSame('Rahima Begum', $fields['mother_name_en']);
+    }
+
+    public function testADeathSearchFormEchoedBackYieldsNoRegistrationNumber(): void
+    {
+        $fields = BdrisClient::parseDeathHtml('<html><body><form>CaptchaInputText</form></body></html>');
+
+        assertSame('', $fields['registration_number'] ?? '', 'No record means no number, not a guessed one.');
     }
 
     private static function fixture(): string
@@ -65,6 +89,28 @@ final class BdrisClientTest extends \Codeception\Test\Unit
                 <tr><td>4</td><td>রহিমা বেগম</td><td>Mother Name</td><td>Rahima Begum</td></tr>
             </table>
             <p>Location of the Register office: Birulia, Savar, Dhaka.</p>
+            </body></html>
+            HTML;
+    }
+
+    private static function deathFixture(): string
+    {
+        return <<<'HTML'
+            <html><body>
+            <table class="boxshadow">
+                <tr><td>
+                    <span>Death registration number: <b>19902611471127205</b><br>
+                    Date of Death is <b>15/03/2020</b></span>
+                </td></tr>
+                <tr><td>
+                    <table class="table">
+                        <tr><td>1</td><td>সুমাইয়া আক্তার</td><td>Name of Dead Person</td><td>Sumaiya Akter</td></tr>
+                        <tr><td>2</td><td>ঢাকা</td><td>Place of Death</td><td>Dhaka</td></tr>
+                        <tr><td>3</td><td>আব্দুল করিম</td><td>Father Name</td><td></td></tr>
+                        <tr><td>4</td><td>রহিমা বেগম</td><td>Mother Name</td><td>Rahima Begum</td></tr>
+                    </table>
+                </td></tr>
+            </table>
             </body></html>
             HTML;
     }
