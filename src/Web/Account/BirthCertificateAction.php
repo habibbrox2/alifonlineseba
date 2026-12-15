@@ -17,19 +17,22 @@ use Yiisoft\Session\SessionInterface;
 use Yiisoft\Yii\View\Renderer\WebViewRenderer;
 
 /**
- * GET|POST /birth-certificate — the customer's BDRIS certificate flow.
+ * The customer's certificate flow, in two catalog flavours:
  *
- * Two steps, because the portal's captcha can only be answered by the person
- * looking at it:
+ *  - auto (`/birth-certificate`): the portal's captcha can only be answered
+ *    by the person looking at it, so it takes two steps — first the captcha
+ *    (and the UBRN + date of birth) are posted, BDRIS is asked, and the
+ *    parsed record is kept in the session; then the certificate form is
+ *    shown prefilled from that record (the customer types the address, the
+ *    one thing BDRIS does not return), and submitting it charges the
+ *    service price and issues the PDF.
+ *  - manual (`/birth-certificate/manual`): no lookup at all — the customer
+ *    types the whole record into the same form, and the submit issues
+ *    against the manual catalog entry through the same path.
  *
- *  1. the captcha (and the UBRN + date of birth) are posted, BDRIS is asked,
- *     and the parsed record is kept in the session;
- *  2. the certificate form is shown prefilled from that record, the customer
- *     types the address (the one thing BDRIS does not return), and submitting
- *     it charges the service price and issues the PDF.
- *
- * The record never goes into the database at step 1: an abandoned lookup is
- * not a document, and a half-finished session should leave nothing behind.
+ * The looked-up record never goes into the database at step 1: an abandoned
+ * lookup is not a document, and a half-finished session should leave
+ * nothing behind.
  */
 final readonly class BirthCertificateAction
 {
@@ -39,8 +42,9 @@ final readonly class BirthCertificateAction
     /** How long a lookup stays usable before the captcha's session is stale. */
     private const LOOKUP_TTL = 1800;
 
-    /** The catalog entry that prices this flow. */
-    private const SERVICE_SLUG = 'birth-certificate-clone';
+    /** The catalog entries that price the two flows. */
+    private const SERVICE_SLUG = 'birth-certificate';
+    private const MANUAL_SERVICE_SLUG = 'birth-certificate-copy';
 
     public function __construct(
         private WebViewRenderer $view,
@@ -54,18 +58,27 @@ final readonly class BirthCertificateAction
     {
         /** @var Identity $identity */
         $identity = $request->getAttribute('identity');
+        $manual = self::isManual($request);
 
         if ($request->getMethod() === 'POST') {
             $input = (array) $request->getParsedBody();
 
             return match ((string) ($input['do'] ?? '')) {
-                'lookup' => $this->lookup($input),
-                'submit' => $this->submit($input, $identity, $request),
-                default => new Response(302, ['Location' => '/birth-certificate']),
+                'lookup' => $manual
+                    ? new Response(302, ['Location' => '/birth-certificate/manual'])
+                    : $this->lookup($input),
+                'submit' => $this->submit($input, $identity, $request, $manual),
+                default => new Response(302, ['Location' => $manual ? '/birth-certificate/manual' : '/birth-certificate']),
             };
         }
 
-        return $this->page();
+        return $this->page(manual: $manual);
+    }
+
+    /** The manual flavour is its own route, so the path carries the mode. */
+    private static function isManual(ServerRequestInterface $request): bool
+    {
+        return str_ends_with(rtrim($request->getUri()->getPath(), '/'), '/manual');
     }
 
     private function lookup(array $input): ResponseInterface
@@ -110,21 +123,22 @@ final readonly class BirthCertificateAction
         return new Response(302, ['Location' => '/birth-certificate']);
     }
 
-    private function submit(array $input, Identity $identity, ServerRequestInterface $request): ResponseInterface
+    private function submit(array $input, Identity $identity, ServerRequestInterface $request, bool $manual): ResponseInterface
     {
-        $lookup = $this->lookupRecord();
-        if ($lookup === null) {
+        $base = $manual ? '/birth-certificate/manual' : '/birth-certificate';
+
+        if (!$manual && $this->lookupRecord() === null) {
             $this->session->set('flash_error', 'সেশনের লুকআপের মেয়াদ শেষ — আবার জন্ম তথ্য আনুন।');
 
-            return new Response(302, ['Location' => '/birth-certificate']);
+            return new Response(302, ['Location' => $base]);
         }
 
         $values = self::postedValues($input);
-        $service = $this->services->findServiceBySlug(self::SERVICE_SLUG);
+        $service = $this->services->findServiceBySlug($manual ? self::MANUAL_SERVICE_SLUG : self::SERVICE_SLUG);
         if ($service === null || (string) ($service['status'] ?? '') !== 'active') {
             $this->session->set('flash_error', 'সার্ভিসটি এখন পাওয়া যাচ্ছে না।');
 
-            return new Response(302, ['Location' => '/birth-certificate']);
+            return new Response(302, ['Location' => $base]);
         }
 
         $result = $this->certificates->issue(
@@ -136,12 +150,13 @@ final readonly class BirthCertificateAction
         );
 
         if (!$result->success) {
-            // The captcha result is still in the session, so the form comes
-            // back with what the customer typed and the reasons beside it.
+            // The form comes back with what the customer typed and the
+            // reasons beside it.
             return $this->page(
                 $result->errors,
                 BirthCertificateData::withComposedAddress($values),
                 $result->errors !== [] ? 'নিচের ঘরগুলো ঠিক করুন।' : $result->message,
+                manual: $manual,
             );
         }
 
@@ -152,19 +167,20 @@ final readonly class BirthCertificateAction
     }
 
     /**
-     * Step 1 or step 2, depending on whether a lookup is waiting.
+     * Step 1 or step 2 (or the manual form), depending on whether a lookup
+     * is waiting.
      *
      * @param array<string, string> $errors field-keyed messages from a failed submit
      * @param array<string, string>|null $posted the values to put back in the form
      */
-    private function page(array $errors = [], ?array $posted = null, string $formError = ''): ResponseInterface
+    private function page(array $errors = [], ?array $posted = null, string $formError = '', bool $manual = false): ResponseInterface
     {
-        $lookup = $this->lookupRecord();
-        $service = $this->services->findServiceBySlug(self::SERVICE_SLUG);
+        $lookup = $manual ? null : $this->lookupRecord();
+        $service = $this->services->findServiceBySlug($manual ? self::MANUAL_SERVICE_SLUG : self::SERVICE_SLUG);
 
         $captcha = null;
         $lookupError = '';
-        if ($lookup === null) {
+        if ($lookup === null && !$manual) {
             try {
                 $captcha = $this->bdris->initBirthCaptcha($this->sessionId());
             } catch (\Throwable $e) {
@@ -172,9 +188,11 @@ final readonly class BirthCertificateAction
             }
         }
 
-        $values = $lookup === null ? [] : BirthCertificateData::prefill($lookup, $posted ?? []);
+        $values = $manual
+            ? BirthCertificateData::prefill([], $posted ?? [])
+            : ($lookup === null ? [] : BirthCertificateData::prefill($lookup, $posted ?? []));
         $groups = [];
-        if ($lookup !== null) {
+        if ($manual || $lookup !== null) {
             $byName = [];
             foreach (BirthCertificateData::formFields() as $field) {
                 $byName[$field->name] = $field;
@@ -199,6 +217,7 @@ final readonly class BirthCertificateAction
         }
 
         return $this->view->render('site/account/birth-certificate.twig', [
+            'manual' => $manual,
             'captcha' => $captcha,
             'lookupError' => $lookupError,
             'lookup' => $lookup,

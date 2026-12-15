@@ -156,7 +156,9 @@ return [
         Route::get('/service-history')->action(ServiceHistoryAction::class)->name('service-history'),
         // The BDRIS certificate flow: lookup with the portal's captcha, then
         // the prefilled certificate form, then the saved record and PDF.
+        // The /manual twin skips the lookup: typed record, same issue path.
         Route::methods(['GET', 'POST'], '/birth-certificate')->action(BirthCertificateAction::class)->name('birth-certificate'),
+        Route::methods(['GET', 'POST'], '/birth-certificate/manual')->action(BirthCertificateAction::class)->name('birth-certificate-manual'),
         Route::get('/birth-certificates')->action(BirthCertificatesAction::class)->name('birth-certificates'),
         // Streams the deliverable an admin attached. Deliberately a plain GET
         // link rather than an API call: a <a download> is the only way to hand

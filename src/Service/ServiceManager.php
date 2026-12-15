@@ -152,10 +152,10 @@ final class ServiceManager
         if (str_contains($slug, 'nid-make')) {
             return $this->providers['mock-nid-make'];
         }
-        // The certificate generator, matched before the generic `birth`
-        // services: `birth-certificate-clone` is a BDRIS lookup that stays on
-        // the NID provider, while `birth-certificate-make` typesets a
-        // certificate from the customer's own answers.
+        // The certificate generator, matched first: `birth-certificate-make`
+        // typesets a certificate from the customer's own answers, while the
+        // paid BDRIS flow slug (`birth-certificate`) falls through to the
+        // NID provider below.
         if (str_contains($slug, 'birth-certificate-make')) {
             return $this->providers['mock-birth-certificate'];
         }
