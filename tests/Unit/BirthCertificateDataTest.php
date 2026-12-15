@@ -183,7 +183,10 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
     /**
      * Every input the upstream BDRIS form carries, copied from
      * resources/views/pdf/birth/form.twig. The lookup fields are step 1 and
-     * csrf/id are the framework's, so they are not part of the certificate form.
+     * csrf/id are the framework's, so they are not part of the certificate
+     * form. The source form's permanent-address textareas are deliberately
+     * not inputs here: the printed lines are composed from the structured
+     * village/post-office/upazila/district parts instead of being typed.
      *
      * @var string[]
      */
@@ -195,7 +198,7 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
         'district_office_en', 'district_office_bn', 'upazila_office_en', 'upazila_office_bn',
         'union_office_en', 'union_office_bn', 'office_name_en', 'office_name_bn',
         'country_en', 'country_bn', 'district_en', 'district_bn',
-        'permanent_address_bn', 'permanent_address_en', 'verify_key', 'verify_link',
+        'verify_key', 'verify_link',
     ];
 
     public function testTheFormCarriesEveryFieldOfTheUpstreamBdrisForm(): void
@@ -234,7 +237,7 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
 
         assertSame('20012611471127204', $values['registration_number']);
         assertSame('Dhaka', $values['district_en']);
-        assertSame('', $values['permanent_address_bn'], 'The address is the customer’s to type.');
+        assertSame('', $values['permanent_address_bn'], 'The printed address is composed from the parts, so it starts blank.');
         assertSame('', $values['permanent_address_en']);
         assertSame('Birulia Union Parishad', $values['office_name_en'], 'The issuing office comes from the record.');
     }
@@ -243,10 +246,10 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
     {
         $values = BirthCertificateData::prefill(
             ['registration_number' => '20012611471127204', 'name_bn' => 'পুরনো নাম', 'name_en' => 'Old'],
-            ['name_bn' => 'নতুন নাম', 'permanent_address_bn' => 'মিরপুর, ঢাকা'],
+            ['name_bn' => 'নতুন নাম', 'village' => 'মিরপুর'],
         );
 
         assertSame('নতুন নাম', $values['name_bn']);
-        assertSame('মিরপুর, ঢাকা', $values['permanent_address_bn']);
+        assertSame('মিরপুর', $values['village']);
     }
 }

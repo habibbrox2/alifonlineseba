@@ -121,7 +121,9 @@ final class BirthCertificateData
      * Every input the source form carries is here, including the Bangla/English
      * pairs that the source only kept as hidden companions of a dropdown: this
      * project has no district/upazila tables to drive those selects, so both
-     * spellings are plain text and both reach the printed certificate.
+     * spellings are plain text and both reach the printed certificate. The
+     * permanent-address lines are not typed inputs: they are composed from
+     * the structured parts below (see {@see withComposedAddress()}).
      *
      * @var array<string, list<string>>
      */
@@ -140,7 +142,6 @@ final class BirthCertificateData
             'village', 'post_office', 'ward_number', 'upazila',
             'district_bn', 'district_en',
             'country_bn', 'country_en',
-            'permanent_address_bn', 'permanent_address_en',
         ],
     ];
 
@@ -186,8 +187,6 @@ final class BirthCertificateData
             'district_office_bn' => ['জেলা অফিস (বাংলা)', 'text', false, ''],
             'district_office_en' => ['জেলা অফিস (ইংরেজি)', 'text', false, ''],
 
-            'permanent_address_bn' => ['স্থায়ী ঠিকানা (বাংলা)', 'textarea', false, 'গ্রাম/মহল্লা, ডাকঘর, উপজেলা'],
-            'permanent_address_en' => ['স্থায়ী ঠিকানা (ইংরেজি)', 'textarea', false, 'Village/Area, Post Office, Upazila'],
             'village' => ['গ্রাম', 'text', true, ''],
             'post_office' => ['ডাকঘর', 'text', true, ''],
             'ward_number' => ['ওয়ার্ড নং', 'text', false, ''],
