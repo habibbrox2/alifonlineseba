@@ -414,7 +414,7 @@ table {
                     <td class="bangla-text" style="vertical-align:top;">
 
                         {% set bnAddress = [data.village_bn, data.post_office_bn, data.ward_number ? 'ওয়ার্ড নং ' ~ data.ward_number : '', data.union_office_bn, data.upazila_bn, data.district_bn]|filter(v => v is not empty)|join(', ') %}
-                        {% if bnAddress %}{{ bnAddress|bn }}{% elseif data.permanent_address_bn %}{{ data.permanent_address_bn|bn }}{% endif %}
+                        {% if bnAddress %}{{ bnAddress|bn }}{% endif %}
                     </td>
             
                 </tr>
@@ -432,7 +432,7 @@ table {
                     <td class="english-text" style="vertical-align:top;">
 
                         {% set enAddress = [data.village_en, data.post_office_en, data.ward_number ? 'Ward No ' ~ data.ward_number : '', data.union_office_en, data.upazila_en, data.district_en]|filter(v => v is not empty)|join(', ') %}
-                        {% if enAddress %}{{ enAddress|title }}{% elseif data.permanent_address_en %}{{ data.permanent_address_en|title }}{% endif %}
+                        {% if enAddress %}{{ enAddress|title }}{% endif %}
                     </td>
             
                 </tr>
