@@ -6,126 +6,159 @@
    /admin/services; `category` carries an id on the per-category pages, so it is
    forwarded as ?category= to pre-select the right row in that form instead of
    making the admin pick it again. The /services root has no id, so it links
-   straight to the form. Non-admins never see this block. #} {% set isAdmin = identity is defined and identity %} {% set canCreate = isAdmin and identity.canAccessAdmin() %} {% set createUrl = canCreate
+   straight to the form. Non-admins never see this block. #}
+{% set isAdmin = identity is defined and identity %}
+{% set canCreate = isAdmin and identity.canAccessAdmin() %}
+{% set createUrl = canCreate
     ? '/admin/services' ~ (category.id is defined ? '?category=' ~ category.id : '') %}
+{# The /services root carries a synthetic category with no id; the action also
+   passes isAll explicitly, and this fallback keeps direct renders honest. #}
+{% set isAll = isAll|default(category.id is not defined) %}
+{% set categories = categories|default([]) %}
 
 {% block dashboard_content %}
 <nav class="mb-5 flex items-center gap-2 text-sm text-neutral-500" aria-label="ব্রেডকাম্ব">
     <a href="/dashboard" class="tap-target hover:text-primary-600">ড্যাশবোর্ড</a>
     <svg class="h-4 w-4" aria-hidden="true"><use href="/assets/icons/lucide-sprite.svg#chevron-right"></use></svg>
-    <span class="font-medium text-neutral-700">{{ category.name }}</span>
+    {% if not isAll %}
+        <a href="/services" class="tap-target hover:text-primary-600">সকল সার্ভিস</a>
+        <svg class="h-4 w-4" aria-hidden="true"><use href="/assets/icons/lucide-sprite.svg#chevron-right"></use></svg>
+    {% endif %}
+    <span class="font-medium text-neutral-700" aria-current="page">{{ category.name }}</span>
 </nav>
 
-<header class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between {{ accent(category) }}">
+<header class="mb-6 flex flex-col gap-4 {{ accent(category) }} sm:flex-row sm:items-start sm:justify-between">
     <div class="flex items-center gap-4">
         <span class="accent-tile h-14 w-14 rounded-2xl">
             {{ icon(category.icon ?? 'grid', 'w-7 h-7') }}
         </span>
         <div>
             <h1 class="text-2xl font-extrabold text-neutral-900">{{ category.name }}</h1>
-            <p class="mt-0.5 text-sm text-neutral-500">{{ category.description }}</p>
+            {% if category.description %}
+                <p class="mt-0.5 text-sm text-neutral-500">{{ category.description }}</p>
+            {% endif %}
         </div>
     </div>
 
-    <!-- Live search filter -->
-    <div class="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-        <div class="relative w-full sm:w-auto">
-            <svg class="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true"><use href="/assets/icons/lucide-sprite.svg#search"></use></svg>
-            <input
-                type="text"
-                id="service-search-{{ category.id }}"
-                oninput="filterServices(this, {{ category.id }})"
-                placeholder="সেবা খুঁজুন..."
-                class="pl-8 pr-3 py-2 text-sm border border-neutral-300 rounded focus:ring-2 focus:ring-primary-500 focus:outline-none w-full sm:w-64"
-            >
+    {% if canCreate %}
+        <a href="{{ createUrl }}" class="btn btn-primary btn-sm shrink-0">
+            {{ icon('plus', 'w-4 h-4') }} নতুন সার্ভিস তৈরি করুন
+        </a>
+    {% endif %}
+</header>
+
+{# Toolbar: live search, sort and the category chips. Sticky under the topbar
+   so they stay reachable down a long catalogue. Everything here is an
+   enhancement — without JS the chips are plain category links and the grid
+   keeps its server order. #}
+{% if (services is not empty) or (categories is not empty) %}
+<div class="sticky top-20 z-30 mb-5 rounded-xl border border-neutral-200 bg-white shadow-sm">
+    {% if services is not empty %}
+        <div class="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:p-4">
+            <div class="relative flex-1">
+                <label class="sr-only" for="service-search">সেবা খুঁজুন</label>
+                <svg class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-400" aria-hidden="true"><use href="/assets/icons/lucide-sprite.svg#search"></use></svg>
+                <input
+                    type="text"
+                    id="service-search"
+                    data-service-search
+                    autocomplete="off"
+                    inputmode="search"
+                    placeholder="সেবার নাম দিয়ে খুঁজুন..."
+                    aria-describedby="service-count"
+                    class="form-input pl-11 pr-10">
+                <button
+                    type="button"
+                    id="service-search-clear"
+                    data-service-search-clear
+                    class="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-full p-1.5 text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                    aria-label="খোঁজ মুছুন">
+                    {{ icon('x', 'h-4 w-4') }}
+                </button>
+            </div>
+
+            <div class="relative shrink-0 sm:w-52">
+                <label class="sr-only" for="service-sort">সাজান</label>
+                <select id="service-sort" data-service-sort class="form-input">
+                    <option value="default">ডিফল্ট সাজানো</option>
+                    <option value="name">নামের ক্রমে (A–Z)</option>
+                    <option value="price-asc">দাম: কম থেকে বেশি</option>
+                    <option value="price-desc">দাম: বেশি থেকে কম</option>
+                </select>
+            </div>
         </div>
+    {% endif %}
 
-        {% if canCreate %}
-            <a href="{{ createUrl }}" class="btn btn-primary btn-sm">
-                {{ icon('plus', 'w-4 h-4') }} নতুন সার্ভিস_create করুন
-            </a>
-        {% endif %}
-    </header>
-
-    <div class="mt-4 text-sm text-neutral-500">
-        <span id="search-result-count-{{ category.id }}" class="me-2">০টি মিল</span>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" id="services-grid-{{ category.id }}">
-        {% if services is empty %}
-            <div class="card col-span-full flex flex-col items-center gap-2 py-14 text-center">
-                <span class="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-400">
-                    {{ icon('inbox', 'w-6 h-6') }}
-                </span>
-                <p class="text-sm text-neutral-500">এই ক্যাটাগরিতে এখনো কোনো সার্ভিস নেই।</p>
-                <div class="mt-2 flex flex-wrap items-center justify-center gap-2">
-                    <a href="/services" class="btn btn-primary btn-sm">সকল সার্ভিস দেখুন</a>
-                    {% if canCreate %}
-                        <a href="{{ createUrl }}" class="btn btn-ghost btn-sm">
-                            {{ icon('plus', 'w-4 h-4') }} এখানেই নতুন সার্ভিস যোগ করুন
+    {% if categories is not empty %}
+        <nav class="flex gap-2 overflow-x-auto px-3 py-3 sm:px-4 {{ services is not empty ? 'border-t border-neutral-100' : '' }}" aria-label="ক্যাটাগরি">
+            {% if isAll %}
+                <a href="/services" class="chip chip-active" data-category-filter="all" aria-pressed="true">
+                    সবগুলো
+                    <span class="rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-neutral-500">{{ services|length }}</span>
+                </a>
+                {% for cat in categories %}
+                    {% if (cat.service_count|default(0)) > 0 %}
+                        <a href="/services/category/{{ cat.slug }}" class="chip" data-category-filter="{{ cat.id }}" aria-pressed="false">
+                            {{ cat.name }}
+                            <span class="rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-neutral-500">{{ cat.service_count }}</span>
                         </a>
                     {% endif %}
-                </div>
-            </div>
-        {% else %}
-            {% for service in services %}
-                {% include 'components/service-card.twig' with { service: service, variant: 'catalog' } %}
-            {% endfor %}
-        {% endif %}
+                {% endfor %}
+            {% else %}
+                <a href="/services" class="chip">সব সার্ভিস</a>
+                {% for cat in categories %}
+                    {% if (cat.service_count|default(0)) > 0 or cat.id == category.id %}
+                        <a href="/services/category/{{ cat.slug }}"
+                           class="chip {{ cat.id == category.id ? 'chip-active' : '' }}"
+                           {% if cat.id == category.id %}aria-current="page"{% endif %}>
+                            {{ cat.name }}
+                            <span class="rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-neutral-500">{{ cat.service_count }}</span>
+                        </a>
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
+        </nav>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if services is empty %}
+    <div class="card flex flex-col items-center gap-2 py-14 text-center">
+        <span class="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-400">
+            {{ icon('inbox', 'w-6 h-6') }}
+        </span>
+        <p class="text-sm text-neutral-500">এই ক্যাটাগরিতে এখনো কোনো সার্ভিস নেই।</p>
+        <div class="mt-2 flex flex-wrap items-center justify-center gap-2">
+            <a href="/services" class="btn btn-primary btn-sm">সকল সার্ভিস দেখুন</a>
+            {% if canCreate %}
+                <a href="{{ createUrl }}" class="btn btn-ghost btn-sm">
+                    {{ icon('plus', 'w-4 h-4') }} এখানেই নতুন সার্ভিস যোগ করুন
+                </a>
+            {% endif %}
+        </div>
+    </div>
+{% else %}
+    <p id="service-count" class="mb-4 text-sm text-neutral-500" role="status" aria-live="polite">
+        মোট {{ services|length }}টি সার্ভিস
+    </p>
+
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" id="services-grid" data-services-grid>
+        {% for service in services %}
+            {% include 'components/service-card.twig' with { service: service, variant: 'catalog' } %}
+        {% endfor %}
     </div>
 
-{# JavaScript for live service search -- vanilla JS, runs after page load #}
-<script>
-function filterServices(input, categoryId) {
-    var query = input.value.trim().toLowerCase();
-    var grid = document.getElementById('services-grid-' + categoryId);
-    if (!grid) return;
-    
-    // Select all service card links in the grid
-    var items = grid.querySelectorAll('a.group.flex.items-center.gap-4.bg-white.p-5');
-    var noResultsMsg = grid.querySelector('.card-col-span-full');
-    var resultCount = 0;
-    
-    items.forEach(function(item) {
-        var show = false;
-        
-        // Check name in the font-bold span (catalog variant)
-        var nameSpan = item.querySelector('span.font-bold.leading-snug.text-neutral-800');
-        if (nameSpan) {
-            var nameText = nameSpan.innerText.toLowerCase();
-            show = nameText.includes(query);
-        }
-        
-        // Check description if name didn't match
-        if (!show) {
-            var descSpan = item.querySelector('span.text-neutral-500');
-            if (descSpan) {
-                var descText = descSpan.innerText.toLowerCase();
-                show = descText.includes(query);
-            }
-        }
-        
-        // Show/hide the item
-        if (item.style) {
-            item.style.display = show ? 'block' : 'none';
-        }
-        if (show) resultCount++;
-    });
-    
-    // Show "no results" message if no items are visible
-    if (noResultsMsg) {
-        if (resultCount === 0 && query.length > 0) {
-            noResultsMsg.style.display = 'block';
-        } else {
-            noResultsMsg.style.display = 'none';
-        }
-    }
-    
-    // Update result count
-    var countSpan = document.getElementById('search-result-count-' + categoryId);
-    if (countSpan) {
-        countSpan.innerText = resultCount + 'টি মিল' + (resultCount !== 1 ? ' খাওয়া' : '');
-    }
-}
-</script>
+    <div id="services-no-results" class="card mt-4 hidden flex-col items-center gap-2 px-4 py-12 text-center">
+        <span class="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-neutral-400">
+            {{ icon('search-x', 'w-6 h-6') }}
+        </span>
+        <p class="font-medium text-neutral-800">কোনো সার্ভিস পাওয়া যায়নি</p>
+        <p id="services-no-results-text" class="text-sm text-neutral-500"></p>
+        <button type="button" id="services-no-results-reset" class="btn btn-ghost btn-sm mt-2">
+            {{ icon('rotate-ccw', 'w-4 h-4') }} ফিল্টার মুছুন
+        </button>
+    </div>
+
+    <script type="module" src="/assets/js/services-catalog.js"></script>
+{% endif %}
 {% endblock %}
