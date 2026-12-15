@@ -92,43 +92,7 @@
         </div>
     {% endif %}
 
-    {% if formError %}
-        <div class="alert alert-danger mb-5">{{ formError }}</div>
-    {% endif %}
-
-    <form method="post" action="{{ formAction }}" class="space-y-5"
-          x-data="{ busy: false }" @submit="busy = true">
-        <input type="hidden" name="_csrf" value="{{ csrf }}">
-        <input type="hidden" name="do" value="submit">
-
-        {% for group, items in groups %}
-            <section class="card p-4 sm:p-6">
-                <h2 class="mb-4 flex items-center gap-2 text-base font-bold text-neutral-900">
-                    {{ icon(group starts with 'ঠিকানা' or group starts with 'জন্মস্থান' ? 'map-pin' : 'file-text', 'w-4 h-4 text-primary-600') }} {{ group }}
-                </h2>
-                <div class="grid gap-5 {{ group == 'পিতা ও মাতার তথ্য' ? 'sm:grid-cols-3' : 'sm:grid-cols-2' }}">
-                    {% for field in items %}
-                        {% include 'components/form-row.twig' with { field: field } %}
-                    {% endfor %}
-                </div>
-            </section>
-        {% endfor %}
-
-        <div class="flex flex-wrap items-center gap-3 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3">
-            <span class="text-sm font-semibold text-primary-900">
-                সনদ তৈরি করলে {{ service ? service.price|money : '' }} ব্যালেন্স থেকে কাটা হবে
-            </span>
-            <span class="text-xs text-primary-700">আপনার ব্যালেন্স: {{ identity.balance|money }}</span>
-            <button type="submit" class="btn btn-primary ml-auto" :disabled="busy">
-                <span x-show="!busy" class="inline-flex items-center gap-1.5">
-                    {{ icon('file-down', 'w-4 h-4') }} সনদ তৈরি করুন
-                </span>
-                <span x-show="busy" x-cloak class="inline-flex items-center gap-1.5">
-                    {{ icon('loader-circle', 'w-4 h-4 animate-spin') }} সনদ তৈরি হচ্ছে…
-                </span>
-            </button>
-        </div>
-    </form>
+    {% include 'site/account/birth-certificate-form.twig' %}
 </div>
 
 <a href="/birth-certificates" class="btn btn-ghost btn-sm mt-5">
