@@ -98,7 +98,9 @@ final class BirthCertificateData
      * Required answers, and the label used in the error.
      *
      * Kept here rather than in the provider because the BDRIS admin form
-     * validates the same set before it renders a certificate.
+     * validates the same set before it renders a certificate. The Bangla
+     * district is not required input: it is derived from the English one
+     * when the certificate is normalised.
      */
     public const REQUIRED = [
         'name_bn' => 'নাম (বাংলা)',
@@ -109,7 +111,6 @@ final class BirthCertificateData
         'father_name_en' => 'পিতার নাম (ইংরেজি)',
         'mother_name_bn' => 'মাতার নাম (বাংলা)',
         'mother_name_en' => 'মাতার নাম (ইংরেজি)',
-        'district_bn' => 'জেলা (বাংলা)',
         'district_en' => 'জেলা (ইংরেজি)',
         'permanent_address_bn' => 'স্থায়ী ঠিকানা (বাংলা)',
         'permanent_address_en' => 'স্থায়ী ঠিকানা (ইংরেজি)',
@@ -121,26 +122,31 @@ final class BirthCertificateData
      * Every input the source form carries is here, including the Bangla/English
      * pairs that the source only kept as hidden companions of a dropdown: this
      * project has no district/upazila tables to drive those selects, so both
-     * spellings are plain text and both reach the printed certificate.
+     * spellings are plain text and both reach the printed certificate. The
+     * permanent-address lines are not typed inputs: they are composed from
+     * the structured parts below (see {@see withComposedAddress()}). Parent
+     * nationality is collected in English only; the Bangla spelling is
+     * defaulted when the certificate is normalised. Office and birthplace
+     * details are likewise collected in English only, while the address
+     * parts are collected per language and composed into the two lines.
      *
      * @var array<string, list<string>>
      */
     public const FORM_GROUPS = [
         'নিবন্ধন তথ্য' => ['registration_number', 'date_of_registration', 'date_of_issuance', 'verify_key', 'verify_link'],
         'ব্যক্তিগত তথ্য' => ['name_bn', 'name_en', 'birth_date', 'sex'],
-        'পিতার তথ্য' => ['father_name_bn', 'father_name_en', 'father_nationality_bn', 'father_nationality_en'],
-        'মাতার তথ্য' => ['mother_name_bn', 'mother_name_en', 'mother_nationality_bn', 'mother_nationality_en'],
+        'পিতা ও মাতার তথ্য' => [
+            'father_name_bn', 'father_name_en', 'father_nationality_en',
+            'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
+        ],
+        'জন্মস্থান তথ্য' => ['district_en', 'country_en'],
         'অফিস তথ্য' => [
-            'office_name_bn', 'office_name_en',
-            'union_office_bn', 'union_office_en',
-            'upazila_office_bn', 'upazila_office_en',
-            'district_office_bn', 'district_office_en',
+            'office_name_en', 'union_office_en',
+            'upazila_office_en', 'district_office_en',
         ],
         'ঠিকানা' => [
-            'village', 'post_office', 'ward_number', 'upazila',
-            'district_bn', 'district_en',
-            'country_bn', 'country_en',
-            'permanent_address_bn', 'permanent_address_en',
+            'village_bn', 'village_en', 'post_office_bn', 'post_office_en',
+            'ward_number', 'upazila_bn', 'upazila_en',
         ],
     ];
 
@@ -169,32 +175,25 @@ final class BirthCertificateData
 
             'father_name_bn' => ['পিতার নাম (বাংলা)', 'text', true, ''],
             'father_name_en' => ['পিতার নাম (ইংরেজি)', 'text', true, ''],
-            'father_nationality_bn' => ['পিতার জাতীয়তা (বাংলা)', 'text', false, 'বাংলাদেশী'],
             'father_nationality_en' => ['পিতার জাতীয়তা (ইংরেজি)', 'text', false, 'Bangladeshi'],
 
             'mother_name_bn' => ['মাতার নাম (বাংলা)', 'text', true, ''],
             'mother_name_en' => ['মাতার নাম (ইংরেজি)', 'text', true, ''],
-            'mother_nationality_bn' => ['মাতার জাতীয়তা (বাংলা)', 'text', false, 'বাংলাদেশী'],
             'mother_nationality_en' => ['মাতার জাতীয়তা (ইংরেজি)', 'text', false, 'Bangladeshi'],
 
-            'office_name_bn' => ['অফিসের নাম (বাংলা)', 'text', false, 'ইউনিয়ন পরিষদ'],
             'office_name_en' => ['অফিসের নাম (ইংরেজি)', 'text', false, 'Union Parishad'],
-            'union_office_bn' => ['ইউনিয়ন অফিস (বাংলা)', 'text', false, ''],
             'union_office_en' => ['ইউনিয়ন অফিস (ইংরেজি)', 'text', false, ''],
-            'upazila_office_bn' => ['উপজেলা অফিস (বাংলা)', 'text', false, ''],
             'upazila_office_en' => ['উপজেলা অফিস (ইংরেজি)', 'text', false, ''],
-            'district_office_bn' => ['জেলা অফিস (বাংলা)', 'text', false, ''],
             'district_office_en' => ['জেলা অফিস (ইংরেজি)', 'text', false, ''],
 
-            'permanent_address_bn' => ['স্থায়ী ঠিকানা (বাংলা)', 'textarea', false, 'গ্রাম/মহল্লা, ডাকঘর, উপজেলা'],
-            'permanent_address_en' => ['স্থায়ী ঠিকানা (ইংরেজি)', 'textarea', false, 'Village/Area, Post Office, Upazila'],
-            'village' => ['গ্রাম', 'text', true, ''],
-            'post_office' => ['ডাকঘর', 'text', true, ''],
+            'village_bn' => ['গ্রাম (বাংলা)', 'text', true, ''],
+            'village_en' => ['গ্রাম (ইংরেজি)', 'text', true, ''],
+            'post_office_bn' => ['ডাকঘর (বাংলা)', 'text', true, ''],
+            'post_office_en' => ['ডাকঘর (ইংরেজি)', 'text', true, ''],
             'ward_number' => ['ওয়ার্ড নং', 'text', false, ''],
-            'upazila' => ['উপজেলা', 'text', true, ''],
-            'country_bn' => ['দেশ (বাংলা)', 'text', false, 'বাংলাদেশ'],
+            'upazila_bn' => ['উপজেলা (বাংলা)', 'text', true, ''],
+            'upazila_en' => ['উপজেলা (ইংরেজি)', 'text', true, ''],
             'country_en' => ['দেশ (ইংরেজি)', 'text', false, 'Bangladesh'],
-            'district_bn' => ['জেলা (বাংলা)', 'text', true, ''],
             'district_en' => ['জেলা (ইংরেজি)', 'text', true, ''],
         ];
 
@@ -292,18 +291,18 @@ final class BirthCertificateData
         $ward = $part('ward_number');
 
         $bn = array_values(array_filter([
-            $part('village'),
-            $part('post_office'),
+            $part('village_bn'),
+            $part('post_office_bn'),
             $ward !== '' ? 'ওয়ার্ড নং ' . $ward : '',
-            $part('upazila'),
-            $part('district_bn'),
+            $part('upazila_bn'),
+            $part('district_en'),
         ], static fn (string $item): bool => $item !== ''));
 
         $en = array_values(array_filter([
-            $part('village'),
-            $part('post_office'),
+            $part('village_en'),
+            $part('post_office_en'),
             $ward !== '' ? 'Ward No ' . $ward : '',
-            $part('upazila'),
+            $part('upazila_en'),
             $part('district_en'),
         ], static fn (string $item): bool => $item !== ''));
 
@@ -373,8 +372,8 @@ final class BirthCertificateData
             );
         }
 
-        $districtBn = self::text($input, 'district_bn') ?: 'ঢাকা';
         $districtEn = self::text($input, 'district_en') ?: 'Dhaka';
+        $districtBn = self::text($input, 'district_bn') ?: $districtEn;
         $upazilaBn = self::text($input, 'upazila_office_bn');
         $upazilaEn = self::text($input, 'upazila_office_en');
         $unionBn = self::text($input, 'union_office_bn');
@@ -482,6 +481,8 @@ final class BirthCertificateData
             'union_office_bn' => $unionBn,
             'union_office_en' => $unionEn,
             'upazila' => $upazilaEn,
+            'upazila_bn' => $upazilaEn,
+            'upazila_en' => $upazilaEn,
             'permanent_address_bn' => $addressBn,
             'permanent_address_en' => $addressEn,
         ];

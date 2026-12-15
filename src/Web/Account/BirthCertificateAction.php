@@ -59,6 +59,7 @@ final readonly class BirthCertificateAction
         /** @var Identity $identity */
         $identity = $request->getAttribute('identity');
         $manual = self::isManual($request);
+        $ajax = $request->getHeaderLine('X-Requested-With') === 'XMLHttpRequest';
 
         if ($request->getMethod() === 'POST') {
             $input = (array) $request->getParsedBody();
@@ -66,7 +67,7 @@ final readonly class BirthCertificateAction
             return match ((string) ($input['do'] ?? '')) {
                 'lookup' => $manual
                     ? new Response(302, ['Location' => '/birth-certificate/manual'])
-                    : $this->lookup($input),
+                    : $this->lookup($input, $ajax),
                 'submit' => $this->submit($input, $identity, $request, $manual),
                 default => new Response(302, ['Location' => $manual ? '/birth-certificate/manual' : '/birth-certificate']),
             };
@@ -81,7 +82,7 @@ final readonly class BirthCertificateAction
         return str_ends_with(rtrim($request->getUri()->getPath(), '/'), '/manual');
     }
 
-    private function lookup(array $input): ResponseInterface
+    private function lookup(array $input, bool $ajax): ResponseInterface
     {
         $ubrn = preg_replace('/\D/', '', (string) ($input['ubrn'] ?? '')) ?? '';
         $birthDate = ServiceDate::canonical($input['birthdate'] ?? '') ?? '';
@@ -104,6 +105,10 @@ final readonly class BirthCertificateAction
         }
 
         if ($errors !== []) {
+            if ($ajax) {
+                return $this->lookupJson(false, $errors);
+            }
+
             $this->session->set('flash_error', implode(' ', $errors));
 
             return new Response(302, ['Location' => '/birth-certificate']);
@@ -112,15 +117,53 @@ final readonly class BirthCertificateAction
         try {
             $record = $this->bdris->fetchBirth($this->sessionId(), $ubrn, $birthDate, $captcha, $token, $captchaDeText);
         } catch (\Throwable $e) {
+            if ($ajax) {
+                return $this->lookupJson(false, [$e->getMessage()]);
+            }
+
             $this->session->set('flash_error', $e->getMessage());
 
             return new Response(302, ['Location' => '/birth-certificate']);
         }
 
         $this->session->set(self::SESSION_KEY, ['record' => $record, 'at' => time()]);
+
+        if ($ajax) {
+            return $this->lookupJson(true, [], $record);
+        }
+
         $this->session->set('flash_success', 'BDRIS থেকে জন্ম তথ্য পাওয়া গেছে — ফর্মটি পূরণ করে সনদ তৈরি করুন।');
 
         return new Response(302, ['Location' => '/birth-certificate']);
+    }
+
+    /**
+     * The lookup answer for the live (AJAX) form: either the record's
+     * prefilled values, or the errors plus a fresh captcha (the portal
+     * captcha is single-use, so every failure needs a new one).
+     *
+     * @param string[] $errors
+     * @param array<string, string>|null $record
+     */
+    private function lookupJson(bool $ok, array $errors, ?array $record = null): ResponseInterface
+    {
+        $payload = ['ok' => $ok, 'errors' => $errors];
+
+        if ($ok && $record !== null) {
+            $payload['values'] = BirthCertificateData::prefill($record, []);
+        } else {
+            try {
+                $payload['captcha'] = $this->bdris->initBirthCaptcha($this->sessionId());
+            } catch (\Throwable) {
+                $payload['captcha'] = null;
+            }
+        }
+
+        return new Response(
+            200,
+            ['Content-Type' => 'application/json'],
+            json_encode($payload, JSON_UNESCAPED_UNICODE) ?: '{}',
+        );
     }
 
     private function submit(array $input, Identity $identity, ServerRequestInterface $request, bool $manual): ResponseInterface
@@ -188,31 +231,32 @@ final readonly class BirthCertificateAction
             }
         }
 
+        // The form markup is always rendered (hidden until a lookup lands
+        // in the auto flow) so the live lookup can fill it without a reload;
+        // a refresh still re-renders it prefilled from the session record.
         $values = $manual
             ? BirthCertificateData::prefill([], $posted ?? [])
-            : ($lookup === null ? [] : BirthCertificateData::prefill($lookup, $posted ?? []));
+            : ($lookup === null ? BirthCertificateData::prefill([], []) : BirthCertificateData::prefill($lookup, $posted ?? []));
         $groups = [];
-        if ($manual || $lookup !== null) {
-            $byName = [];
-            foreach (BirthCertificateData::formFields() as $field) {
-                $byName[$field->name] = $field;
-            }
-            foreach (BirthCertificateData::FORM_GROUPS as $label => $names) {
-                foreach ($names as $name) {
-                    $field = $byName[$name] ?? null;
-                    if ($field === null) {
-                        continue;
-                    }
-                    $groups[$label][] = [
-                        'name' => $field->name,
-                        'label' => $field->label,
-                        'type' => $field->type,
-                        'required' => $field->required,
-                        'placeholder' => $field->placeholder,
-                        'value' => $values[$field->name] ?? '',
-                        'error' => $errors[$field->name] ?? '',
-                    ];
+        $byName = [];
+        foreach (BirthCertificateData::formFields() as $field) {
+            $byName[$field->name] = $field;
+        }
+        foreach (BirthCertificateData::FORM_GROUPS as $label => $names) {
+            foreach ($names as $name) {
+                $field = $byName[$name] ?? null;
+                if ($field === null) {
+                    continue;
                 }
+                $groups[$label][] = [
+                    'name' => $field->name,
+                    'label' => $field->label,
+                    'type' => $field->type,
+                    'required' => $field->required,
+                    'placeholder' => $field->placeholder,
+                    'value' => $values[$field->name] ?? '',
+                    'error' => $errors[$field->name] ?? '',
+                ];
             }
         }
 

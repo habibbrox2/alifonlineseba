@@ -153,25 +153,27 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
     public function testTheAddressIsComposedFromItsParts(): void
     {
         $values = BirthCertificateData::withComposedAddress([
-            'village' => 'মিরপুর',
-            'post_office' => 'মিরপুর',
+            'village_bn' => 'মিরপুর',
+            'post_office_bn' => 'মিরপুর',
             'ward_number' => '10',
-            'upazila' => 'মিরপুর',
-            'district_bn' => 'ঢাকা',
+            'upazila_bn' => 'মিরপুর',
+            'village_en' => 'Mirpur',
+            'post_office_en' => 'Mirpur',
+            'upazila_en' => 'Mirpur',
             'district_en' => 'Dhaka',
             'permanent_address_bn' => '',
             'permanent_address_en' => '',
         ]);
 
-        assertSame('মিরপুর, মিরপুর, ওয়ার্ড নং 10, মিরপুর, ঢাকা', $values['permanent_address_bn']);
-        assertSame('মিরপুর, মিরপুর, Ward No 10, মিরপুর, Dhaka', $values['permanent_address_en']);
+        assertSame('মিরপুর, মিরপুর, ওয়ার্ড নং 10, মিরপুর, Dhaka', $values['permanent_address_bn']);
+        assertSame('Mirpur, Mirpur, Ward No 10, Mirpur, Dhaka', $values['permanent_address_en']);
     }
 
     public function testATypedAddressIsNotOverwritten(): void
     {
         $values = BirthCertificateData::withComposedAddress([
-            'village' => 'মিরপুর',
-            'district_bn' => 'ঢাকা',
+            'village_bn' => 'মিরপুর',
+            'district_en' => 'Dhaka',
             'permanent_address_bn' => 'আমার নিজের লেখা ঠিকানা',
             'permanent_address_en' => 'My own address',
         ]);
@@ -183,19 +185,25 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
     /**
      * Every input the upstream BDRIS form carries, copied from
      * resources/views/pdf/birth/form.twig. The lookup fields are step 1 and
-     * csrf/id are the framework's, so they are not part of the certificate form.
+     * csrf/id are the framework's, so they are not part of the certificate
+     * form. The source form's permanent-address textareas are deliberately
+     * not inputs here: the printed lines are composed from the structured
+     * village/post-office/upazila/district parts instead of being typed.
+     * Parent nationality is likewise collected in English only. Office and
+     * birthplace Bangla spellings are likewise not collected; the
+     * certificate defaults or reuses them at normalise time.
      *
      * @var string[]
      */
     private const SOURCE_FORM_FIELDS = [
         'registration_number', 'date_of_registration', 'date_of_issuance',
         'name_bn', 'name_en', 'birth_date', 'sex',
-        'father_name_bn', 'father_name_en', 'father_nationality_en', 'father_nationality_bn',
-        'mother_name_bn', 'mother_name_en', 'mother_nationality_en', 'mother_nationality_bn',
-        'district_office_en', 'district_office_bn', 'upazila_office_en', 'upazila_office_bn',
-        'union_office_en', 'union_office_bn', 'office_name_en', 'office_name_bn',
-        'country_en', 'country_bn', 'district_en', 'district_bn',
-        'permanent_address_bn', 'permanent_address_en', 'verify_key', 'verify_link',
+        'father_name_bn', 'father_name_en', 'father_nationality_en',
+        'mother_name_bn', 'mother_name_en', 'mother_nationality_en',
+        'district_office_en', 'upazila_office_en',
+        'union_office_en', 'office_name_en',
+        'country_en', 'district_en',
+        'verify_key', 'verify_link',
     ];
 
     public function testTheFormCarriesEveryFieldOfTheUpstreamBdrisForm(): void
@@ -234,7 +242,7 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
 
         assertSame('20012611471127204', $values['registration_number']);
         assertSame('Dhaka', $values['district_en']);
-        assertSame('', $values['permanent_address_bn'], 'The address is the customer’s to type.');
+        assertSame('', $values['permanent_address_bn'], 'The printed address is composed from the parts, so it starts blank.');
         assertSame('', $values['permanent_address_en']);
         assertSame('Birulia Union Parishad', $values['office_name_en'], 'The issuing office comes from the record.');
     }
@@ -243,10 +251,10 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
     {
         $values = BirthCertificateData::prefill(
             ['registration_number' => '20012611471127204', 'name_bn' => 'পুরনো নাম', 'name_en' => 'Old'],
-            ['name_bn' => 'নতুন নাম', 'permanent_address_bn' => 'মিরপুর, ঢাকা'],
+            ['name_bn' => 'নতুন নাম', 'village_bn' => 'মিরপুর'],
         );
 
         assertSame('নতুন নাম', $values['name_bn']);
-        assertSame('মিরপুর, ঢাকা', $values['permanent_address_bn']);
+        assertSame('মিরপুর', $values['village_bn']);
     }
 }

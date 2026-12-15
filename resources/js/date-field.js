@@ -45,16 +45,60 @@ function digitsOf(value) {
  * the server (`ServiceDate`), and rewriting a typed slash to a dash makes the
  * field fight the typist for no reason.
  */
-function format(value, separator) {
+/**
+ * Reformat around the separators the person actually typed.
+ *
+ * A date typed as `5-3-2001` keeps its one-digit groups (the server
+ * accepts them) instead of being regrouped into `53-20-01`; digits typed
+ * past a group's length flow into the next group instead of being
+ * dropped, so the phone-pad path (`23102001` → `23-10-2001`) keeps
+ * working too. With no separator typed yet, the usual 2-2-4 boundaries
+ * are inserted as the digits arrive.
+ */
+function reformat(value, separator) {
     const sep = separator || '-';
-    const d = digitsOf(value);
-    if (d.length <= 2) {
-        return d;
+    const text = String(value);
+    const digits = digitsOf(text);
+
+    const points = new Set();
+    let seen = 0;
+    for (const ch of text) {
+        if (/\d/.test(ch)) {
+            seen++;
+        } else if (ch === '-' || ch === '/') {
+            points.add(seen);
+        }
     }
-    if (d.length <= 4) {
-        return d.slice(0, 2) + sep + d.slice(2);
+    if (points.size === 0) {
+        points.add(2);
+        points.add(4);
     }
-    return d.slice(0, 2) + sep + d.slice(2, 4) + sep + d.slice(4);
+
+    const trailingSeparator = /[-/]\s*$/.test(text);
+    const caps = [2, 2, 4];
+    let group = 0;
+    let inGroup = 0;
+    let out = '';
+
+    for (let i = 0; i < digits.length; i++) {
+        if (group < 2 && inGroup >= caps[group]) {
+            out += sep;
+            group++;
+            inGroup = 0;
+        }
+        out += digits[i];
+        inGroup++;
+
+        const count = i + 1;
+        const atEnd = count === digits.length;
+        if (group < 2 && points.has(count) && (!atEnd || trailingSeparator)) {
+            out += sep;
+            group++;
+            inGroup = 0;
+        }
+    }
+
+    return out;
 }
 
 /**
@@ -152,17 +196,31 @@ function wire(wrapper) {
         // Count the digits before the caret, reformat, put the caret back
         // after the same number of digits: backspacing over a dash or typing
         // `0610` in the middle of another date both keep working.
-        const caret = input.selectionStart == null ? input.value.length : input.selectionStart;
-        const digitsBefore = (input.value.slice(0, caret).match(/\d/g) || []).length;
+        const rawValue = input.value;
+        const caret = input.selectionStart == null ? rawValue.length : input.selectionStart;
+        const digitsBefore = (rawValue.slice(0, caret).match(/\d/g) || []).length;
+        const caretAfterSeparator = caret > 0 && (rawValue[caret - 1] === '-' || rawValue[caret - 1] === '/');
 
         // Remember the separator being typed: a slash entered after the day
         // group is dropped from the partial value but has to come back once
         // the month group starts. Defaults to the canonical dash.
-        const typed = input.value.match(/[-\/]/);
+        const typed = rawValue.match(/[-\/]/);
         const separator = typed ? typed[0] : (input.dataset.dateSeparator || '-');
         input.dataset.dateSeparator = separator;
 
-        input.value = format(input.value, separator);
+        // A complete date (typed that way, or pasted as ISO) is normalised
+        // to the padded display form; a partial one keeps the groups as
+        // typed, so `5-3-2001` stays `5-3-2001` instead of being regrouped
+        // into `53-20-01`. With no separator typed yet the digits are
+        // grouped 2-2-4 (the phone-pad path).
+        const complete = toIso(rawValue);
+        let converted = false;
+        if (complete !== null) {
+            input.value = toDisplay(complete, separator);
+            converted = true;
+        } else {
+            input.value = reformat(rawValue, separator);
+        }
 
         let seen = 0;
         let at = digitsBefore === 0 ? 0 : input.value.length;
@@ -176,6 +234,15 @@ function wire(wrapper) {
                     break;
                 }
             }
+            // A caret that sat past a separator stays past it: landing
+            // before the dash would eat the next typed digit into the
+            // previous group.
+            if (!converted && caretAfterSeparator && (input.value[at] === '-' || input.value[at] === '/')) {
+                at++;
+            }
+        }
+        if (converted) {
+            at = input.value.length;
         }
         try {
             input.setSelectionRange(at, at);
