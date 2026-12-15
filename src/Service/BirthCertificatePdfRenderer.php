@@ -53,6 +53,17 @@ final class BirthCertificatePdfRenderer implements ServiceDocumentRenderer
 
         try {
             $html = $this->twig->render('pdf/birth/birth_certificate.twig', $parameters);
+
+            // The template's English cells lead with Helvetica, which has
+            // no Bengali glyphs: a Bangla sex value prints as boxes there.
+            // SolaimanLipi carries both scripts, so it goes first (the
+            // upstream helper forces the same order globally).
+            $html = str_replace(
+                '</head>',
+                '<style>.english-text { font-family: \'SolaimanLipi\', \'Helvetica\', sans-serif; }</style></head>',
+                $html,
+            );
+
             $mpdf = $this->mpdf();
 
             // The certificate was designed to print over the union's own
