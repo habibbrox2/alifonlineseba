@@ -4,6 +4,7 @@
 // in the session, so a refresh restores the prefilled form) fills the
 // certificate fields in place; on failure the errors show inline and the
 // single-use captcha is swapped for a fresh one from the JSON response.
+// The refresh button swaps just the captcha the same way, without a reload.
 // Without JavaScript the same form posts normally and the server renders
 // the prefilled form after the redirect.
 const lookupForm = document.querySelector('form[data-birth-lookup]');
@@ -88,6 +89,49 @@ if (lookupForm) {
       setBusy(false);
     }
   });
+
+  // Refresh only the captcha image (plus its hidden token/de-text) over
+  // AJAX, so an unreadable captcha never costs a page reload or the typed
+  // UBRN/date. Without JavaScript the same button posts the form and the
+  // server re-renders the lookup step with a fresh captcha.
+  const refreshButton = lookupForm.querySelector('[data-captcha-refresh]');
+  if (refreshButton) {
+    refreshButton.addEventListener('click', async (event) => {
+      event.preventDefault();
+      if (refreshButton.disabled) return;
+      refreshButton.disabled = true;
+      try {
+        const body = new FormData(lookupForm);
+        body.set('do', 'refresh_captcha');
+        const res = await fetch(lookupForm.action, {
+          method: 'POST',
+          body,
+          credentials: 'same-origin',
+          headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        });
+        const data = await res.json();
+        if (data.captcha) {
+          swapCaptcha(data.captcha);
+          if (errorsBox) {
+            errorsBox.hidden = true;
+            errorsBox.textContent = '';
+          }
+          const captchaInput = lookupForm.querySelector('input[name=captcha]');
+          if (captchaInput) captchaInput.focus();
+        } else {
+          showErrors(
+            Array.isArray(data.errors) && data.errors.length
+              ? data.errors
+              : ['ক্যাপচা আনা যায়নি — আবার চেষ্টা করুন।'],
+          );
+        }
+      } catch (e) {
+        showErrors(['সংযোগে সমস্যা হয়েছে — আবার চেষ্টা করুন।']);
+      } finally {
+        refreshButton.disabled = false;
+      }
+    });
+  }
 }
 
 // District → country: typing a recognised Bangladesh district in any
