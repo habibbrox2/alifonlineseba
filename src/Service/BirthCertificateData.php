@@ -305,15 +305,9 @@ final class BirthCertificateData
             $values['permanent_address_bn'] = '';
             $values['permanent_address_en'] = '';
 
-            // The issuing office is knowable from the record even though the
-            // portal returns it only as part of the location line. Filling it
-            // here saves the customer from retyping what BDRIS just said.
-            $unionEn = trim((string) ($values['union_office_en'] ?? ''));
-            $unionBn = trim((string) ($values['union_office_bn'] ?? ''));
-            if (trim((string) ($values['office_name_en'] ?? '')) === '') {
-                $values['office_name_en'] = $unionEn !== '' ? $unionEn . ' Union Parishad' : 'Union Parishad';
-            }
-            $values['office_name_bn'] = $unionBn !== '' ? $unionBn . ' ইউনিয়ন পরিষদ' : 'ইউনিয়ন পরিষদ';
+            // No office-name default is invented here: the input stays
+            // blank unless the portal's own office line (mapped by
+            // fromBdris) already supplied one.
         } else {
             foreach (self::formFields() as $field) {
                 $values[$field->name] = trim((string) ($posted[$field->name] ?? ''));

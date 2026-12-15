@@ -258,6 +258,7 @@ final class BirthCertificateDataTest extends \Codeception\Test\Unit
             'birth_date' => '2001-10-23',
             'district_en' => 'Dhaka',
             'union_en' => 'Birulia',
+            'registration_office_en' => 'Birulia Union Parishad',
             'office_location_en' => 'Birulia, Savar, Dhaka.',
         ]);
 
