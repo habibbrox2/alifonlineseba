@@ -56,18 +56,22 @@ final class BirthCertificatePdfRenderer implements ServiceDocumentRenderer
             $mpdf = $this->mpdf();
 
             // The certificate was designed to print over the union's own
-            // background, and the upstream helper set it the same way: the
-            // body background is stretched to the page (resize 6) rather than
-            // tiled. The path is passed with forward slashes because mPDF
-            // treats a backslash as an escape inside the CSS url().
+            // background seal, set the way the upstream helper sets it: a
+            // CSS body background stretched to the page (resize 6) rather
+            // than tiled. The path is passed with forward slashes because
+            // mPDF treats a backslash as an escape inside the CSS url().
+            // The placement only lands centred with the upstream 10mm
+            // margins (see mpdf()); with mPDF's larger defaults the seal
+            // ends up mostly off-page.
             $background = str_replace('\\', '/', __DIR__ . '/../../resources/views/pdf/birth/assets/images/birth-bg.png');
             if (is_readable($background)) {
                 $mpdf->SetDefaultBodyCSS('background', "url('" . $background . "')");
-                $mpdf->SetDefaultBodyCSS('background-image-resize', 6);
                 $mpdf->SetDefaultBodyCSS('background-repeat', 'no-repeat');
                 $mpdf->SetDefaultBodyCSS('background-position', 'center center');
+                $mpdf->SetDefaultBodyCSS('background-image-resize', 6);
             }
 
+            $mpdf->AddPage();
             $mpdf->WriteHTML(self::withoutNamedPageSize($html));
 
             return (string) $mpdf->Output('', 'S');
@@ -187,6 +191,13 @@ final class BirthCertificatePdfRenderer implements ServiceDocumentRenderer
             'dpi' => 96,
             'tempDir' => $temp,
             'mode' => 'utf-8',
+            // The upstream helper's 10mm margins. Load-bearing for the
+            // background seal: resize-6 placement is margin-relative and
+            // lands off-page under mPDF's larger defaults.
+            'margin_left' => 10,
+            'margin_right' => 10,
+            'margin_top' => 10,
+            'margin_bottom' => 10,
         ]);
 
         $mpdf->autoScriptToLang = true;
